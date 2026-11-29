@@ -1,0 +1,137 @@
+// Testes do Xietaz Fit: abre o app no Chromium (Playwright) e confere as funções principais.
+// Uso: npm install && npx playwright install chromium && npm test
+const { chromium } = require("playwright");
+const path = require("path");
+const fs = require("fs");
+
+const APP = "file://" + path.resolve(__dirname, "..", "index.html");
+const FIX = path.join(__dirname, "fixtures");
+let failed = 0, passed = 0;
+function check(name, ok, extra = "") {
+  if (ok) { passed++; console.log("  ok  " + name); }
+  else { failed++; console.log("  FALHOU  " + name + (extra ? " → " + extra : "")); }
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  const newPage = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+    await page.goto(APP);
+    await page.waitForTimeout(300);
+    return page;
+  };
+
+  console.log("Carregamento e abas");
+  const p = await newPage();
+  check("app carrega sem erro de script", await p.evaluate(() => typeof appData === "object" && typeof normalizeData === "function"));
+  await p.evaluate(() => { appData = normalizeData(getDemoData()); saveData(); });
+  for (const tab of ["hoje", "treinos", "corpo", "fotos", "analises"]) {
+    await p.evaluate(t => switchTab(t), tab);
+    await p.waitForTimeout(80);
+  }
+  check("todas as abas renderizam sem erro", errors.length === 0, errors.join(" | "));
+
+  console.log("Mesclagem entre aparelhos");
+  const merge = await p.evaluate(() => {
+    const t = Date.now();
+    const A = normalizeData(getEmptyData()), B = normalizeData(getEmptyData());
+    A.measurements.push({ id: "m_a1", date: "2026-11-20", weight: 101, height: 180, updatedAt: t - 5000 });
+    A.measurements.push({ id: "m_a2", date: "2026-11-22", weight: 100.8, height: 180, updatedAt: t - 4000 });
+    A.habitsByDate["2026-11-21"] = { water: 2, protein: 100, updatedAt: t - 3000 };
+    B.workoutHistory.push({ id: "h_b1", date: "2026-11-29", workoutName: "B", exercises: [], updatedAt: t });
+    B.habitsByDate["2026-11-21"] = { water: 3, protein: 150, updatedAt: t };
+    B.weightLog.push({ id: "wl_b1", date: "2026-11-28", weight: 100.4, source: "manual", updatedAt: t });
+    let b2 = mergeAppData(B, A).data;                  // B recebe A
+    A.measurements = A.measurements.filter(m => m.id !== "m_a2"); A.deleted["m:m_a2"] = t + 1;  // A apaga m_a2
+    let a2 = mergeAppData(A, b2).data;                 // A recebe B (que ainda tem m_a2)
+    const again = mergeAppData(a2, b2).added;
+    return { aMeas: a2.measurements.map(m => m.id).sort().join(","), aHist: a2.workoutHistory.length, water: a2.habitsByDate["2026-11-21"].water, wl: a2.weightLog.length, again: again.treinos + again.medidas + again.pesagens };
+  });
+  check("exclusão não ressuscita na mesclagem", merge.aMeas === "m_a1", merge.aMeas);
+  check("dados do outro aparelho chegam", merge.aHist === 1 && merge.wl === 1);
+  check("hábito mais recente vence", merge.water === 3);
+  check("mesclar de novo não duplica", merge.again === 0);
+
+  console.log("Relatórios");
+  for (const d of [7, 30, 90, 365]) {
+    const txt = await p.evaluate(d => { appData = normalizeData(getDemoData()); const r = buildReport(d); return reportText(r) + reportHTML(r); }, d);
+    check(`relatório ${d} dias sem NaN/undefined/-0`, !/NaN|undefined|Infinity|-0,0|-0%/.test(txt));
+  }
+  const empty = await p.evaluate(() => { appData = normalizeData(getEmptyData()); const r = buildReport(30); return reportText(r) + reportHTML(r); });
+  check("relatório vazio sem NaN/undefined", !/NaN|undefined|Infinity/.test(empty));
+
+  console.log("Tendências e estagnação");
+  const trends = await p.evaluate(() => {
+    appData = normalizeData(getEmptyData());
+    const mk = (name, muscle, w) => ({ name, muscle, setsDone: 3, weight: w, reps: 8, rir: 1, sets: [0, 1, 2].map(() => ({ type: "N", weight: w, reps: 8, rir: 1 })) });
+    for (let i = 0; i < 12; i++) appData.workoutHistory.push({ id: "h_t" + i, date: daysAgoISO(44 - i * 4), workoutName: "T", exercises: [
+      mk("Supino T", "Peito", 70 + i * 1.5),
+      mk("Agachamento T", "Pernas", i < 4 ? 90 + i * 2.5 : 97.5),
+      mk("Remada T", "Costas", i < 8 ? 60 + i : 66 - (i - 8) * 3)
+    ] });
+    return ["Supino T", "Agachamento T", "Remada T"].map(n => exerciseTrend(n).status).join(",");
+  });
+  check("classifica evoluindo, estagnado e em queda", trends === "evoluindo,estagnado,queda", trends);
+  const subs = await p.evaluate(() => substitutesFor("Agachamento Livre", "Pernas").map(s => s.name));
+  check("sugere trocas do mesmo grupo", subs.length >= 3 && !subs.includes("Agachamento Livre") && subs.includes("Hack Machine"), subs.join(", "));
+
+  console.log("Volume e recuperação");
+  const vr = await p.evaluate(() => {
+    appData = normalizeData(getEmptyData());
+    appData.workoutHistory.push({ id: "h_" + (Date.now() - 3600000), date: todayISO(), workoutName: "P", exercises: [
+      { name: "Supino Reto Barra", muscle: "Peito", setsDone: 4, sets: [0, 1, 2, 3].map(() => ({ type: "N", weight: 80, reps: 8, rir: 1 })) }] });
+    const va = volumeAnalysis();
+    const rec1 = muscleRecovery().Peito.pct;
+    appData.sorenessByDate[todayISO()] = { groups: { "Pernas": 3 }, updatedAt: Date.now() };
+    const legs = muscleRecovery().Pernas.pct;
+    return { peito: va.find(x => x.group === "Peito").sets, tri: va.find(x => x.group === "Tríceps").sets, rec1, legs };
+  });
+  check("supino conta 4 séries de peito e 2 de tríceps", vr.peito === 4 && vr.tri === 2, JSON.stringify(vr));
+  check("peito fatigado logo após o treino", vr.rec1 < 85, String(vr.rec1));
+  check("dor forte limita a recuperação", vr.legs <= 35, String(vr.legs));
+
+  console.log("Peso diário e calorias");
+  const wt = await p.evaluate(() => {
+    appData = normalizeData(getEmptyData());
+    appData.goals.targetWeight = 92; appData.goals.calories = 2600;
+    // Perdendo só ~0,2 kg/semana por 3 semanas
+    for (let i = 20; i >= 0; i--) appData.weightLog.push({ id: "wl" + i, date: daysAgoISO(i), weight: 100 + i * 0.03, source: "manual" });
+    const slow = weightTrend();
+    appData.weightLog = [];
+    for (let i = 20; i >= 0; i--) appData.weightLog.push({ id: "wl" + i, date: daysAgoISO(i), weight: 100 + i * 0.11, source: "manual" });
+    const ok = weightTrend();
+    return { slowLabel: slow.label, newCal: slow.newCal, okLabel: ok.label };
+  });
+  check("perda lenta por 2 semanas sugere tirar calorias", wt.slowLabel === "Abaixo do ritmo" && wt.newCal === 2425, JSON.stringify(wt));
+  check("perda de ~0,8 kg/sem fica no ritmo", wt.okLabel === "No ritmo", wt.okLabel);
+
+  console.log("Importação do Samsung Health");
+  const files = fs.readdirSync(FIX).filter(f => f.endsWith(".csv")).map(f => fs.readFileSync(path.join(FIX, f), "utf8"));
+  const imp = await p.evaluate(texts => {
+    appData = normalizeData(getEmptyData());
+    const parsed = texts.map(parseSamsungCSV);
+    const r1 = importSamsungRecords(parsed);
+    const r2 = importSamsungRecords(texts.map(parseSamsungCSV));
+    const run = appData.cardio.filter(c => c.type === "corrida").sort((a, b) => a.startMs - b.startMs);
+    return { r1, r2, runs: run.length, km: run[0].distanceKm, min: run[0].durationMin, hr: run[0].avgHr, late: run[1].date, walk: appData.cardio.filter(c => c.type === "caminhada").length,
+      other: appData.cardio.filter(c => c.type === "outro").length, weights: appData.weightLog.map(w => w.weight + "/" + w.bodyFat).join(","), pace: fmtPace(cardioPace(run[0])) };
+  }, files);
+  check("importa 2 corridas, 1 caminhada e 1 outro", imp.runs === 2 && imp.walk === 1 && imp.other === 1, JSON.stringify(imp));
+  check("converte distância, duração e FC", imp.km === 5.1 && imp.min === 30 && imp.hr === 152 && imp.pace === "5:53/km", JSON.stringify(imp));
+  check("usa o fuso do arquivo (01:30 UTC−3 = dia anterior)", imp.late === "2026-11-20", imp.late);
+  check("importa peso e % de gordura, ignora linha vazia", imp.weights === "100.6/25.9,101.1/27.5", imp.weights);
+  check("importar de novo não duplica", imp.r2.cardio === 0 && imp.r2.weight === 0 && imp.r2.dup === 6, JSON.stringify(imp.r2));
+
+  console.log("Telas novas");
+  await p.evaluate(() => { appData = normalizeData(getDemoData()); saveData(); switchTab("corpo"); switchTab("hoje"); switchTab("analises"); openSwapSheet("Supino Reto Barra", "Peito"); });
+  check("folha de troca abre com sugestões", await p.evaluate(() => document.querySelectorAll("#swap-body button").length > 0));
+  check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
+
+  await browser.close();
+  console.log(`\n${passed} ok, ${failed} falha(s)`);
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

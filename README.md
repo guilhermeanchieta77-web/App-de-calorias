@@ -30,7 +30,29 @@ App pessoal de treinos, composição corporal e hábitos. É um único arquivo H
 - Tendências: classifica cada exercício como evoluindo, oscilação normal, estagnado ou em queda, com orientação.
 - Autorregulação: dicas na sessão (grupo fatigado, acima do MRV, abaixo do MEV, platô).
 - Mesociclos: Treinos > Modelos prontos > Criar mesociclo. RIR alvo e séries extras por etapa, deload, resultados por etapa e histórico de planos.
-- Relatório: inclui força por exercício com tendência, zona de volume por grupo e resultados das etapas do plano.
+- Relatório: inclui força por exercício com tendência, zona de volume por grupo, cardio e resultados das etapas do plano.
+- Trocas de exercício: em Tendências, exercícios estagnados ou em queda têm o botão "Ver trocas" com substitutos do mesmo grupo.
+- Dor muscular: check-in na aba Hoje; limita a recuperação estimada do grupo.
+
+## Peso diário e calorias
+
+Corpo > Peso diário: registre o peso (de manhã, em jejum). O app mostra a média de 7 dias e o ritmo semanal. Com peso alvo definido e 2 semanas fora da faixa (perder 0,5–1,0% do peso por semana), sugere ajustar a meta de calorias em 150–200 kcal.
+
+## Importar do Samsung Health
+
+1. No Android: Samsung Health > Configurações > Baixar dados pessoais.
+2. No app: Análises > Backup & Dados > Importar do Samsung Health > selecione os arquivos `com.samsung.shealth.exercise…csv` (corrida, caminhada, bike) e `com.samsung.health.weight…csv` (peso e bioimpedância) da pasta Download/Samsung Health.
+3. Importar de novo não duplica. Para levar ao iPhone, use Compartilhar e Mesclar JSON.
+
+## Testes
+
+Os testes abrem o app no Chromium e conferem mesclagem, relatórios, tendências, volume, recuperação, peso e importação do Samsung Health (arquivos de exemplo em `tests/fixtures`). Rodam no GitHub a cada envio (aba Actions). Para rodar no computador:
+
+```
+npm install
+npx playwright install chromium
+npm test
+```
 
 ## Onde ficam os dados
 
@@ -60,4 +82,4 @@ Faça backups periódicos. O app avisa quando o último backup tem mais de 14 di
 
 ## Atualizar o app
 
-Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v10"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.
+Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v11"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.

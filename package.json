@@ -1,0 +1,11 @@
+{
+  "name": "xietaz-fit",
+  "private": true,
+  "description": "Testes automáticos do app Xietaz Fit (o app em si não precisa de instalação).",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

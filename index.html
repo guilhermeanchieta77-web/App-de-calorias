@@ -920,6 +920,14 @@
     .lm-fill { position: absolute; left: 0; top: 3px; height: 6px; border-radius: 3px; }
     .lm-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--border-strong); }
     .lm-mark.lm-mrv { background: var(--danger); opacity: .6; }
+    .sore-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .sore-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 7px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11.5px; color: var(--text); cursor: pointer; }
+    .sore-btn span { font-size: 10.5px; color: var(--muted); }
+    .sore-btn.sore-1 { background: var(--amber-soft); border-color: var(--amber); }
+    .sore-btn.sore-2 { background: #F8DCC0; border-color: var(--amber); color: #16221B; }
+    .sore-btn.sore-2 span { color: #16221B !important; }
+    .sore-btn.sore-3 { background: var(--danger-soft); border-color: var(--danger); }
+    .sore-btn.sore-2 span, .sore-btn.sore-3 span, .sore-btn.sore-1 span { color: var(--text); font-weight: 700; }
     .hint-line { font-size: 11.5px; padding: 6px 8px; border-radius: 8px; line-height: 1.4; }
     .hint-amber { background: var(--amber-soft); color: var(--text); }
     .hint-danger { background: var(--danger-soft); color: var(--text); }
@@ -1026,7 +1034,7 @@
       <!-- Aviso de backup -->
       <div id="backup-alert" class="backup-alert hidden">
         <span id="backup-alert-text">Faça um backup dos seus dados.</span>
-        <button class="btn btn-primary btn-xs" onclick="exportBackupJSON(true)">Backup agora</button>
+        <button class="btn btn-primary btn-xs" onclick="shareBackup()">Compartilhar backup</button>
       </div>
 
       <!-- Hero Card: Resumo da Semana -->
@@ -1081,6 +1089,15 @@
 
       <!-- Grid de 4 KPIs Principais -->
       <div class="grid-2 grid-4-md" id="today-kpis-grid"></div>
+
+      <!-- Dor muscular (check-in rápido) -->
+      <div class="card stack" id="soreness-card">
+        <div>
+          <h3 class="card-title">Dor muscular hoje</h3>
+          <p class="card-sub">Toque para marcar: leve → moderada → forte. Ajusta a recuperação estimada.</p>
+        </div>
+        <div class="sore-grid" id="soreness-grid"></div>
+      </div>
 
       <!-- Check-in Diário (Nutrição & Recuperação) -->
       <div class="card stack">
@@ -1161,6 +1178,26 @@
           <p class="card-sub">Marinha EUA, FFMI, TMB/TDEE, recomposição e metas</p>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openMeasurementSheet()">+ Avaliação</button>
+      </div>
+
+      <!-- Peso diário e tendência -->
+      <div class="card stack" id="weight-card">
+        <div>
+          <h3 class="card-title">Peso diário &amp; Tendência</h3>
+          <p class="card-sub">Média de 7 dias, ritmo semanal e ajuste de calorias</p>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div class="field"><label>Peso (kg)</label><input type="text" inputmode="decimal" id="qw-weight" class="input" placeholder="ex.: 100,4" onkeydown="if(event.key==='Enter')addQuickWeight()" /></div>
+          <div class="field"><label>Data</label><input type="date" id="qw-date" class="input" /></div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addQuickWeight()">Registrar peso</button>
+        <div class="grid-3" id="qw-kpis" style="gap:8px;"></div>
+        <div class="overload-box" id="qw-advice"></div>
+        <div class="chart-box" id="qw-chart"></div>
+        <div class="accordion-item">
+          <button class="accordion-head" type="button" onclick="this.parentElement.classList.toggle('open')"><strong style="font-size:13px;">Últimas pesagens</strong><span>▾</span></button>
+          <div class="accordion-body"><div id="qw-list" style="padding-top:8px;"></div></div>
+        </div>
       </div>
 
       <!-- Cards de Composição Avançada -->
@@ -1335,7 +1372,7 @@
       <div class="card stack">
         <div>
           <h3 class="card-title">Recuperação por Grupo</h3>
-          <p class="card-sub">Estimativa pelo volume, esforço (RIR) e horas desde cada estímulo, incluindo o jiu-jitsu</p>
+          <p class="card-sub">Estimativa pelo volume, esforço (RIR) e horas desde cada estímulo, incluindo jiu-jitsu, corrida e a dor marcada hoje</p>
         </div>
         <div id="recovery-panel" class="stack" style="gap:8px;"></div>
         <p class="info-note">Recuperado ≥ 85% • Parcial 60–84% • Fatigado &lt; 60%. É uma estimativa: dor, sono ruim e estresse pedem mais descanso.</p>
@@ -1349,6 +1386,18 @@
         </div>
         <div id="trends-panel" class="stack" style="gap:8px;"></div>
         <p class="info-note">Estagnado = sem recorde (≥ 1%) há 4+ sessões e 3+ semanas, sem tendência de alta. Em queda = média das 3 últimas sessões 3% abaixo das 3 anteriores ou tendência de −1%/semana.</p>
+      </div>
+
+      <!-- Corrida e cardio -->
+      <div class="card stack">
+        <div class="row-between wrap">
+          <div>
+            <h3 class="card-title">Corrida &amp; Cardio</h3>
+            <p class="card-sub">Atividades importadas do Samsung Health</p>
+          </div>
+          <div class="chips" id="cardio-type-chips"></div>
+        </div>
+        <div id="cardio-panel" class="stack" style="gap:10px;"></div>
       </div>
 
       <!-- Histórico de Treinos em Acordeão -->
@@ -1372,13 +1421,14 @@
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
         </div>
-        <div class="info-note"><strong>Dois celulares:</strong> exporte no celular 1 e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
+        <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
           <input type="checkbox" id="backup-include-photos" />
           <span>Incluir fotos do IndexedDB no backup JSON</span>
         </label>
         <div class="row wrap" style="gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="exportBackupJSON()">Exportar JSON</button>
+          <button class="btn btn-primary btn-sm" onclick="shareBackup()">Compartilhar</button>
+          <button class="btn btn-soft btn-sm" onclick="exportBackupJSON()">Exportar JSON</button>
           <label class="btn btn-soft btn-sm" style="cursor:pointer;">
             Mesclar JSON
             <input type="file" accept=".json" class="hidden" onchange="mergeBackupJSON(event)" />
@@ -1390,6 +1440,14 @@
           <button class="btn btn-soft btn-sm" onclick="exportCSV('treinos')">CSV Treinos</button>
           <button class="btn btn-soft btn-sm" onclick="exportCSV('medidas')">CSV Medidas</button>
           <button class="btn btn-soft btn-sm" onclick="exportCSV('habitos')">CSV Hábitos</button>
+        </div>
+        <div class="overload-box">
+          <strong style="font-size:13px;">Importar do Samsung Health</strong>
+          <div class="info-note">No celular Android: Samsung Health → ☰ ou ⋮ → Configurações → Baixar dados pessoais. Depois toque abaixo e selecione os arquivos <strong>com.samsung.shealth.exercise…csv</strong> (corrida, caminhada, bike) e <strong>com.samsung.health.weight…csv</strong> (peso e bioimpedância), na pasta Download/Samsung Health. Importar de novo não duplica.</div>
+          <label class="btn btn-soft btn-sm" style="cursor:pointer; align-self:flex-start;">
+            Selecionar arquivos CSV
+            <input type="file" accept=".csv,text/csv" multiple class="hidden" onchange="importSamsungFiles(event)" />
+          </label>
         </div>
         <div class="row wrap" style="gap:8px;">
           <button class="btn btn-outline btn-sm" onclick="confirmRestoreDemo()">Carregar exemplo</button>
@@ -1771,6 +1829,21 @@
       </div>
       <div class="sheet-footer">
         <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-presets')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trocar exercício -->
+  <div id="sheet-swap" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title" id="swap-title">Trocar exercício</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-swap')">✕</button>
+      </div>
+      <div class="sheet-body stack" id="swap-body"></div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-swap')">Fechar</button>
       </div>
     </div>
   </div>
@@ -2231,7 +2304,8 @@
       const base = getEmptyData();
       const d = { ...base, ...(parsed || {}) };
       d.goals = { ...base.goals, ...((parsed && parsed.goals) || {}) };
-      ["workouts", "workoutHistory", "measurements", "planHistory"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+      ["workouts", "workoutHistory", "measurements", "planHistory", "weightLog", "cardio"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+      if (!d.sorenessByDate || typeof d.sorenessByDate !== "object" || Array.isArray(d.sorenessByDate)) d.sorenessByDate = {};
       if (!d.habitsByDate || typeof d.habitsByDate !== "object") d.habitsByDate = {};
       ["deleted", "modified"].forEach(k => { if (!d[k] || typeof d[k] !== "object" || Array.isArray(d[k])) d[k] = {}; });
       // Jiu-jitsu: { "AAAA-MM-DD": "leve" | "normal" | "forte" } (converte a lista antiga de datas)
@@ -2893,9 +2967,10 @@
       document.getElementById("hero-fatigue-badge").textContent = fv.status;
       const nextRd = getSuggestedWorkout();
       const rd = nextRd ? workoutReadiness(nextRd) : null;
-      const rdTxt = rd && appData.workoutHistory.length ? `${nextRd.name.split(" ")[0]}: músculos ${rd.pct}% recuperados${rd.low.length ? ` (${rd.low.join(", ")} fatigado)` : ""} • ` : "";
+      const rdTxt = rd && appData.workoutHistory.length ? `${nextRd.name}: músculos ${rd.pct}% recuperados${rd.low.length ? ` (${rd.low.join(", ")} fatigado)` : ""} • ` : "";
       document.getElementById("hero-readiness-text").textContent = `${rdTxt}${fv.avgRir !== null ? `RIR médio: ${fmtNum(fv.avgRir, 1)} • ` : ""}${fv.advice}`;
       renderBackupAlert();
+      renderSorenessCard();
 
       const pst = planStatus();
       if (pst && !pst.done) document.getElementById("hero-greeting").textContent = `${pst.unit} ${pst.week} • ${pst.phase ? pst.phase.title.replace(/^.*• /, "") : "Plano"}`;
@@ -2949,6 +3024,14 @@
       const box = document.getElementById("backup-alert");
       const hasData = appData.workoutHistory.length || appData.measurements.length;
       if (!hasData) return box.classList.add("hidden");
+      // Quem já mesclou usa dois aparelhos: lembra de sincronizar a cada 7 dias
+      if (appData.lastMergeAt) {
+        const md = Math.floor((Date.now() - new Date(appData.lastMergeAt).getTime()) / 86400000);
+        if (md >= 7) {
+          document.getElementById("backup-alert-text").textContent = `Este celular não recebe dados do outro há ${md} dias. Compartilhe o backup e mescle nos dois.`;
+          return box.classList.remove("hidden");
+        }
+      }
       const last = appData.lastBackupAt ? new Date(appData.lastBackupAt) : null;
       const days = last ? Math.floor((Date.now() - last.getTime()) / 86400000) : null;
       if (days !== null && days < 14) return box.classList.add("hidden");
@@ -3804,6 +3887,7 @@
        9. ABA CORPO (COMPOSIÇÃO AVANÇADA, GRÁFICO SVG & SIMULADOR DE META)
        ========================================================================= */
     function renderBodyTab() {
+      renderWeightCard();
       const sorted = [...appData.measurements].sort((a, b) => b.date.localeCompare(a.date));
       const curr = sorted[0];
       const prev = sorted[1];
@@ -4522,6 +4606,7 @@
       renderVolumePanel();
       renderRecoveryPanel();
       renderTrendsPanel();
+      renderCardioPanel();
       document.getElementById("fatigue-recommendation-box").innerHTML = `
         <strong style="font-size:13px;">Diagnóstico (7 dias)</strong>
         <div class="row wrap" style="gap:6px;">
@@ -4866,11 +4951,21 @@
         if (t < since || t > nowMs) return;
         Object.entries(JJ_LOAD).forEach(([g, n]) => { fat[g] += n * (JJ_SCALE[lvl] || 1) * decay(g, t); });
       });
+      (appData.cardio || []).forEach(c => {
+        const t = c.startMs || isoToDate(c.date).getTime() - 4 * 3600000;
+        const load = CARDIO_LOAD[c.type];
+        if (!load || t < since || t > nowMs) return;
+        Object.entries(load).forEach(([g, n]) => { fat[g] += n * ((c.durationMin || 0) / 10) * decay(g, t); });
+      });
+      // Dor relatada hoje limita a recuperação estimada
+      const sore = dateToISO(new Date(nowMs)) === todayISO() ? sorenessToday() : null;
       const out = {};
       LM_GROUPS.forEach(g => {
         const cap = Math.max(4, lm[g].mavHi / 2); // ~uma sessão dura do grupo
-        const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - fat[g] / cap))));
-        out[g] = { pct, label: pct >= 85 ? "Recuperado" : pct >= 60 ? "Parcial" : "Fatigado", tone: pct >= 85 ? "success" : pct >= 60 ? "amber" : "danger" };
+        let pct = Math.max(0, Math.min(100, Math.round(100 * (1 - fat[g] / cap))));
+        const sl = (sore && sore.groups[g]) || 0;
+        if (sl) pct = Math.min(pct, SORE_CAP[sl]);
+        out[g] = { pct, sore: sl, label: pct >= 85 ? "Recuperado" : pct >= 60 ? "Parcial" : "Fatigado", tone: pct >= 85 ? "success" : pct >= 60 ? "amber" : "danger" };
       });
       return out;
     }
@@ -5188,7 +5283,7 @@
       const el = document.getElementById("recovery-panel");
       if (!el) return;
       const rows = LM_GROUPS.map(g => `<div class="stack" style="gap:3px;">
-          <div class="row-between" style="font-size:12.5px;"><strong>${g}</strong><span class="tabular" style="font-weight:700; color:var(--${rec[g].tone});">${rec[g].pct}% • ${rec[g].label}</span></div>
+          <div class="row-between" style="font-size:12.5px;"><strong>${g}</strong><span class="tabular" style="font-weight:700; color:var(--${rec[g].tone});">${rec[g].pct}% • ${rec[g].label}${rec[g].sore ? ` (dor ${SORE_LEVELS[rec[g].sore].toLowerCase()})` : ""}</span></div>
           <div class="progress-track"><div class="progress-fill" style="width:${rec[g].pct}%; background:var(--${rec[g].tone});"></div></div>
         </div>`).join("");
       const ws = appData.workouts.filter(w => !w.optional).map(w => ({ w, r: workoutReadiness(w, rec) })).filter(x => x.r).sort((a, b) => b.r.pct - a.r.pct);
@@ -5209,10 +5304,399 @@
           <span class="badge badge-success">${cnt("evoluindo")} evoluindo</span><span class="badge badge-musgo">${cnt("oscilando")} oscilando</span>
           <span class="badge badge-amber">${cnt("estagnado")} estagnado(s)</span><span class="badge badge-danger">${cnt("queda")} em queda</span>
         </div>` + ts.map(t => `<div class="overload-box" style="gap:4px;">
-          <div class="row-between wrap" style="gap:6px;"><strong style="font-size:13px;">${esc(t.name)}</strong><span class="badge ${TREND_INFO[t.status].tone}">${TREND_INFO[t.status].label}</span></div>
+          <div class="row-between wrap" style="gap:6px;"><strong style="font-size:13px;">${esc(t.name)}</strong><span class="row" style="gap:6px;"><span class="badge ${TREND_INFO[t.status].tone}">${TREND_INFO[t.status].label}</span>${t.status === "estagnado" || t.status === "queda" ? `<button class="btn btn-outline btn-xs" onclick="openSwapSheet(${esc(JSON.stringify(t.name))}, ${esc(JSON.stringify(t.muscle || ""))})">Ver trocas</button>` : ""}</span></div>
           <div class="info-note">${t.best ? `Melhor 1RM est.: ${fmtNum(t.best, 1)} kg (${fmtDateShort(t.prDate)}) • ` : ""}${t.sessions} sessões</div>
           <div style="font-size:12px; color:var(--text-soft);">${esc(trendAdvice(t, va))}</div>
         </div>`).join("");
+    }
+
+    /* =========================================================================
+       PESO DIÁRIO, CARDIO (SAMSUNG HEALTH), DOR MUSCULAR E TROCAS DE EXERCÍCIO
+       ========================================================================= */
+
+    /* ---------- Peso diário e tendência ---------- */
+    // Peso de cada dia: média de todos os registros do dia (pesagem rápida, avaliação ou relógio)
+    function dailyWeights() {
+      const acc = {};
+      const add = (d, w) => { if (!d || !(w > 0)) return; (acc[d] = acc[d] || []).push(Number(w)); };
+      (appData.weightLog || []).forEach(x => add(x.date, x.weight));
+      appData.measurements.forEach(m => add(m.date, m.weight));
+      return Object.entries(acc).map(([date, ws]) => ({ date, w: ws.reduce((a, b) => a + b, 0) / ws.length })).sort((a, b) => a.date.localeCompare(b.date));
+    }
+    function weightWindow(days, endISO) {
+      const start = addDaysISO(endISO, -6);
+      const xs = days.filter(d => d.date >= start && d.date <= endISO);
+      return { n: xs.length, avg: xs.length ? xs.reduce((a, d) => a + d.w, 0) / xs.length : null };
+    }
+    function weightTrend() {
+      const days = dailyWeights();
+      const today = todayISO();
+      const w0 = weightWindow(days, today), w1 = weightWindow(days, addDaysISO(today, -7)), w2 = weightWindow(days, addDaysISO(today, -14));
+      const ok = (a, b) => a.n >= 3 && b.n >= 3;
+      const rate1 = ok(w0, w1) ? w0.avg - w1.avg : null;  // última semana (kg/sem)
+      const rate2 = ok(w1, w2) ? w1.avg - w2.avg : null;  // semana anterior
+      const cur = w0.avg ?? (days.length ? days[days.length - 1].w : null);
+      const target = Number(appData.goals.targetWeight) || null;
+      const dir = target && cur ? (target < cur - 0.5 ? "lose" : target > cur + 0.5 ? "gain" : "keep") : null;
+      // Ritmo saudável: perder 0,5–1,0% do peso por semana; ganhar 0,1–0,25%
+      const range = cur ? (dir === "gain" ? [0.001 * cur, 0.0025 * cur] : [0.005 * cur, 0.01 * cur]) : null;
+      const cal = Number(appData.goals.calories) || 0;
+      const r25 = v => Math.round(v / 25) * 25;
+      let advice = null, newCal = null, tone = "badge-muted", label = "Sem dados suficientes";
+      if (rate1 === null) {
+        advice = `Pese-se pelo menos 3 vezes por semana, de manhã, em jejum, depois do banheiro. Com 2 semanas de registros o app calcula o ritmo.${w0.n < 3 ? ` Esta semana: ${w0.n} de 3.` : ""}`;
+      } else if (!dir || dir === "keep") {
+        label = "Acompanhando"; tone = "badge-musgo";
+        advice = dir === "keep" ? "Peso perto da meta: mantenha as calorias e acompanhe a média." : "Defina o peso alvo em Metas para receber ajustes de calorias.";
+      } else {
+        const speed = dir === "lose" ? -rate1 : rate1;     // positivo = indo para a meta
+        const speed2 = rate2 === null ? null : (dir === "lose" ? -rate2 : rate2);
+        const slow = speed < range[0], fast = speed > range[1];
+        const slow2 = speed2 !== null && speed2 < range[0], fast2 = speed2 !== null && speed2 > range[1];
+        const goalTxt = dir === "lose" ? "perda" : "ganho";
+        if (!slow && !fast) { label = "No ritmo"; tone = "badge-success"; advice = `Ritmo dentro da faixa (${fmtNum(range[0], 1)}–${fmtNum(range[1], 1)} kg/sem). Mantenha as calorias.`; }
+        else if (slow && slow2) {
+          label = "Abaixo do ritmo"; tone = "badge-amber";
+          newCal = cal ? r25(cal + (dir === "lose" ? -175 : 150)) : null;
+          advice = dir === "lose" ? `${goalTxt[0].toUpperCase() + goalTxt.slice(1)} abaixo de ${fmtNum(range[0], 1)} kg/sem por 2 semanas. Tire 150–200 kcal${newCal ? ` (nova meta: ${fmtNum(newCal)} kcal)` : ""} ou some 2 mil passos por dia.`
+            : `Ganho abaixo do ritmo por 2 semanas. Acrescente ~150 kcal${newCal ? ` (nova meta: ${fmtNum(newCal)} kcal)` : ""}.`;
+        } else if (fast && fast2) {
+          label = "Rápido demais"; tone = "badge-amber";
+          newCal = cal ? r25(cal + (dir === "lose" ? 175 : -150)) : null;
+          advice = dir === "lose" ? `Perda acima de ${fmtNum(range[1], 1)} kg/sem por 2 semanas: risco de perder massa magra. Acrescente 150–200 kcal${newCal ? ` (nova meta: ${fmtNum(newCal)} kcal)` : ""}.`
+            : `Ganho rápido demais por 2 semanas. Tire ~150 kcal${newCal ? ` (nova meta: ${fmtNum(newCal)} kcal)` : ""}.`;
+        } else { label = "Fora do ritmo (1 semana)"; tone = "badge-musgo"; advice = "Fora da faixa só na última semana. Água, sal e intestino oscilam: mantenha e reavalie na próxima semana."; }
+      }
+      // Série para o gráfico (últimos 60 dias) com média móvel de 7 dias
+      const since = daysAgoISO(59);
+      const pts = days.filter(d => d.date >= since);
+      const trend = pts.map(d => ({ date: d.date, y: weightWindow(days, d.date).avg }));
+      return { days, pts, trend, w0, w1, rate1, rate2, cur, target, dir, range, advice, newCal, tone, label };
+    }
+    function addQuickWeight() {
+      const inp = document.getElementById("qw-weight");
+      const w = parseDecimal(inp.value);
+      const date = document.getElementById("qw-date").value || todayISO();
+      if (!w || w < 25 || w > 300) return showToast("Peso inválido. Use números, ex.: 100,4.", "error");
+      if (date > todayISO()) return showToast("A data não pode estar no futuro.", "error");
+      if (!Array.isArray(appData.weightLog)) appData.weightLog = [];
+      // Um registro manual por dia: substitui o do mesmo dia
+      appData.weightLog.filter(x => x.date === date && x.source === "manual").forEach(x => markDeleted("wl:" + x.id));
+      appData.weightLog = appData.weightLog.filter(x => !(x.date === date && x.source === "manual"));
+      appData.weightLog.push({ id: "wl_" + Date.now(), date, weight: w, source: "manual", updatedAt: Date.now() });
+      saveData();
+      inp.value = "";
+      renderWeightCard();
+      showToast(`Peso registrado: ${fmtNum(w, 1)} kg.`);
+    }
+    function deleteWeightEntry(id) {
+      appData.weightLog = (appData.weightLog || []).filter(x => x.id !== id);
+      markDeleted("wl:" + id);
+      saveData();
+      renderWeightCard();
+    }
+    function applyCalorieGoal(v) {
+      appData.goals.calories = v;
+      markModified("goals");
+      saveData();
+      renderWeightCard();
+      showToast(`Meta de calorias: ${fmtNum(v)} kcal.`);
+    }
+    function renderWeightCard() {
+      const el = document.getElementById("weight-card");
+      if (!el) return;
+      const t = weightTrend();
+      const dateInp = document.getElementById("qw-date");
+      if (dateInp && !dateInp.value) dateInp.value = todayISO();
+      document.getElementById("qw-kpis").innerHTML = `
+        <div class="overload-box"><span class="kpi-label">Média 7 dias</span><strong class="tabular">${t.w0.avg != null ? fmtNum(t.w0.avg, 1) + " kg" : "—"}</strong><span class="info-note">${t.w0.n} pesagem(ns)</span></div>
+        <div class="overload-box"><span class="kpi-label">Ritmo semanal</span><strong class="tabular">${t.rate1 != null ? fmtSigned(t.rate1, 2, " kg") : "—"}</strong><span class="info-note">${t.rate2 != null ? `semana anterior ${fmtSigned(t.rate2, 2, " kg")}` : "vs. semana anterior"}</span></div>
+        <div class="overload-box"><span class="kpi-label">Meta</span><strong class="tabular">${t.target ? fmtNum(t.target, 1) + " kg" : "—"}</strong><span class="info-note">${t.target && t.cur ? `faltam ${fmtNum(Math.abs(t.cur - t.target), 1)} kg` : "defina em Metas"}</span></div>`;
+      document.getElementById("qw-advice").innerHTML = `<div class="row wrap" style="gap:6px;"><span class="badge ${t.tone}">${t.label}</span>${t.range && t.dir && t.dir !== "keep" ? `<span class="badge badge-muted">faixa ${fmtNum(t.range[0], 1)}–${fmtNum(t.range[1], 1)} kg/sem</span>` : ""}</div>
+        <div style="font-size:12.5px; color:var(--text-soft);">${esc(t.advice)}</div>
+        ${t.newCal ? `<button class="btn btn-primary btn-xs" onclick="applyCalorieGoal(${t.newCal})">Aplicar ${fmtNum(t.newCal)} kcal</button>` : ""}`;
+      renderLineChartSVG("qw-chart", t.pts.map(d => ({ date: d.date, y: Number(d.w.toFixed(2)) })), "kg", { dec: 1, trend: t.trend.filter(p => p.y != null).map(p => ({ date: p.date, y: Number(p.y.toFixed(2)) })), mainLabel: "Pesagem", trendLabel: "Média 7 dias", goal: t.target || null, goalLabel: "Meta" });
+      const recent = [...(appData.weightLog || [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+      document.getElementById("qw-list").innerHTML = recent.map(x => `<div class="row-between" style="font-size:12.5px; padding:4px 0; border-bottom:1px solid var(--border);">
+          <span>${fmtDate(x.date)} • <strong class="tabular">${fmtNum(x.weight, 1)} kg</strong>${x.bodyFat ? ` • ${fmtNum(x.bodyFat, 1)}% gord.` : ""} <span class="badge badge-muted">${x.source === "samsung" ? "Samsung" : "manual"}</span></span>
+          <button class="btn btn-outline btn-xs" onclick="deleteWeightEntry('${x.id}')" title="Excluir">✕</button></div>`).join("") || `<div class="info-note">Nenhuma pesagem rápida ainda.</div>`;
+    }
+
+    /* ---------- Importação do Samsung Health (CSV) ---------- */
+    function parseCSV(text) {
+      const rows = []; let row = [], cell = "", q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+          else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === ",") { row.push(cell); cell = ""; }
+        else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+        else cell += c;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+    // Lê um CSV exportado pelo Samsung Health. Os nomes das colunas vêm com prefixo (com.samsung.health.exercise.start_time)
+    function parseSamsungCSV(text) {
+      const rows = parseCSV(text.replace(/^﻿/, ""));
+      const hi = rows.findIndex(r => r.some(c => /(^|\.)(start_time|create_time)$/.test(c.trim())));
+      if (hi < 0) return null;
+      const header = rows[hi].map(c => c.trim().replace(/^.*\./, ""));
+      const data = rows.slice(hi + 1).filter(r => r.length > 2).map(r => {
+        const o = {};
+        header.forEach((h, i) => { if (h && o[h] === undefined) o[h] = (r[i] ?? "").trim(); });
+        return o;
+      });
+      const kind = header.includes("exercise_type") ? "exercise" : header.includes("weight") ? "weight" : "other";
+      return { kind, data };
+    }
+    // Horário do Samsung: "2026-11-20 09:12:33.000" em UTC + time_offset "UTC-0300"
+    function samsungTime(v, offset) {
+      const m = /(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(v || "");
+      if (!m) return null;
+      let ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+      const o = /UTC([+-])(\d{2}):?(\d{2})/.exec(offset || "");
+      const offMin = o ? (o[1] === "-" ? -1 : 1) * (+o[2] * 60 + +o[3]) : -new Date(ms).getTimezoneOffset();
+      const local = new Date(ms + offMin * 60000);
+      const date = `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, "0")}-${String(local.getUTCDate()).padStart(2, "0")}`;
+      return { ms, date };
+    }
+    const SH_EXERCISE = { "1001": "caminhada", "1002": "corrida", "11007": "bike", "13001": "trilha", "14001": "natação", "15005": "elíptico" };
+    const CARDIO_LABEL = { corrida: "Corrida", caminhada: "Caminhada", bike: "Bike", trilha: "Trilha", "natação": "Natação", "elíptico": "Elíptico", outro: "Outro" };
+    const num = v => { const n = Number(String(v ?? "").replace(",", ".")); return isFinite(n) && n > 0 ? n : null; };
+
+    function importSamsungRecords(parsed) {
+      const res = { cardio: 0, weight: 0, dup: 0, skip: 0 };
+      if (!Array.isArray(appData.cardio)) appData.cardio = [];
+      if (!Array.isArray(appData.weightLog)) appData.weightLog = [];
+      const del = appData.deleted || {};
+      const haveC = new Set(appData.cardio.map(x => x.id)), haveW = new Set(appData.weightLog.map(x => x.id));
+      parsed.forEach(p => {
+        if (!p) return;
+        if (p.kind === "exercise") p.data.forEach(r => {
+          const t = samsungTime(r.start_time, r.time_offset);
+          const type = SH_EXERCISE[String(r.exercise_type || "").trim()] || "outro";
+          const durMs = num(r.duration);
+          if (!t || !durMs) return res.skip++;
+          const id = `sh_c_${t.ms}_${type}`;
+          if (haveC.has(id) || del["c:" + id]) return res.dup++;
+          const distKm = num(r.distance) ? num(r.distance) / 1000 : null;
+          appData.cardio.push({
+            id, date: t.date, startMs: t.ms, type, source: "samsung",
+            durationMin: Math.round(durMs / 60000 * 10) / 10,
+            distanceKm: distKm != null ? Math.round(distKm * 100) / 100 : null,
+            kcal: num(r.calorie) ? Math.round(num(r.calorie)) : null,
+            avgHr: num(r.mean_heart_rate) ? Math.round(num(r.mean_heart_rate)) : null,
+            maxHr: num(r.max_heart_rate) ? Math.round(num(r.max_heart_rate)) : null,
+            updatedAt: Date.now()
+          });
+          haveC.add(id); res.cardio++;
+        });
+        if (p.kind === "weight") p.data.forEach(r => {
+          const t = samsungTime(r.start_time || r.create_time, r.time_offset);
+          const w = num(r.weight);
+          if (!t || !w || w < 25 || w > 300) return res.skip++;
+          const id = `sh_w_${t.ms}`;
+          if (haveW.has(id) || del["wl:" + id]) return res.dup++;
+          const bf = num(r.body_fat);
+          appData.weightLog.push({
+            id, date: t.date, weight: Math.round(w * 10) / 10, source: "samsung",
+            bodyFat: bf && bf < 70 ? Math.round(bf * 10) / 10 : null,
+            muscle: num(r.skeletal_muscle_mass) ? Math.round(num(r.skeletal_muscle_mass) * 10) / 10 : null,
+            updatedAt: Date.now()
+          });
+          haveW.add(id); res.weight++;
+        });
+      });
+      return res;
+    }
+    async function importSamsungFiles(e) {
+      const files = [...(e.target.files || [])];
+      e.target.value = "";
+      if (!files.length) return;
+      const parsed = [];
+      for (const f of files) {
+        try { parsed.push(parseSamsungCSV(await f.text())); } catch { parsed.push(null); }
+      }
+      const known = parsed.filter(p => p && p.kind !== "other");
+      if (!known.length) return showToast("Nenhum arquivo de exercício ou peso do Samsung Health encontrado.", "error");
+      const r = importSamsungRecords(known);
+      saveData();
+      renderAnalysisTab();
+      const parts = [];
+      if (r.cardio) parts.push(`${r.cardio} atividade(s)`);
+      if (r.weight) parts.push(`${r.weight} pesagem(ns)`);
+      showToast(parts.length ? `Importado: ${parts.join(", ")}${r.dup ? ` (${r.dup} já existiam)` : ""}.` : `Nada novo${r.dup ? `: ${r.dup} registro(s) já existiam` : ""}.`);
+    }
+
+    /* ---------- Cardio ---------- */
+    let cardioType = "corrida";
+    function setCardioType(v) { cardioType = v; renderCardioPanel(); }
+    function fmtPace(minPerKm) {
+      if (!minPerKm || !isFinite(minPerKm)) return "—";
+      let m = Math.floor(minPerKm), s = Math.round((minPerKm - m) * 60);
+      if (s === 60) { m++; s = 0; }
+      return `${m}:${String(s).padStart(2, "0")}/km`;
+    }
+    function cardioPace(c) { return c.distanceKm > 0.2 ? c.durationMin / c.distanceKm : null; }
+    function deleteCardio(id) {
+      openConfirm("Excluir atividade?", "Ela não volta ao importar o mesmo arquivo de novo.", () => {
+        appData.cardio = (appData.cardio || []).filter(x => x.id !== id);
+        markDeleted("c:" + id);
+        saveData();
+        renderCardioPanel();
+      });
+    }
+    function renderCardioPanel() {
+      const el = document.getElementById("cardio-panel");
+      if (!el) return;
+      const all = appData.cardio || [];
+      const types = [...new Set(all.map(c => c.type))];
+      if (!all.length) { el.innerHTML = `<div class="info-note">Nenhuma atividade importada. Use "Importar do Samsung Health" abaixo.</div>`; return; }
+      if (!types.includes(cardioType)) cardioType = types.includes("corrida") ? "corrida" : types[0];
+      renderChips("cardio-type-chips", types.map(t => ({ v: t, l: CARDIO_LABEL[t] || t })), cardioType, "setCardioType");
+      const list = all.filter(c => c.type === cardioType).sort((a, b) => (b.startMs || 0) - (a.startMs || 0) || b.date.localeCompare(a.date));
+      const last30 = list.filter(c => c.date >= daysAgoISO(29));
+      const km = last30.reduce((a, c) => a + (c.distanceKm || 0), 0);
+      const min = last30.reduce((a, c) => a + (c.durationMin || 0), 0);
+      const withD = last30.filter(c => c.distanceKm > 0.2);
+      const pace = withD.length ? withD.reduce((a, c) => a + c.durationMin, 0) / withD.reduce((a, c) => a + c.distanceKm, 0) : null;
+      const hrs = last30.filter(c => c.avgHr);
+      const hr = hrs.length ? Math.round(hrs.reduce((a, c) => a + c.avgHr, 0) / hrs.length) : null;
+      // km por semana nas últimas 12 semanas
+      const thisWeek = weekStartISO(todayISO());
+      const bars = [];
+      for (let i = 11; i >= 0; i--) {
+        const ws = addDaysISO(thisWeek, -7 * i), we = addDaysISO(ws, 6);
+        const v = list.filter(c => c.date >= ws && c.date <= we).reduce((a, c) => a + (c.distanceKm || 0), 0);
+        bars.push({ label: fmtDateShort(ws), value: Math.round(v * 10) / 10, tip: `Semana de ${fmtDateShort(ws)}: ${fmtNum(v, 1)} km` });
+      }
+      el.innerHTML = `
+        <div class="grid-3" style="gap:8px;">
+          <div class="overload-box"><span class="kpi-label">30 dias</span><strong class="tabular">${fmtNum(km, 1)} km</strong><span class="info-note">${plural(last30.length, "sessão", "sessões")} • ${Math.round(min)} min</span></div>
+          <div class="overload-box"><span class="kpi-label">Ritmo médio</span><strong class="tabular">${fmtPace(pace)}</strong><span class="info-note">30 dias</span></div>
+          <div class="overload-box"><span class="kpi-label">FC média</span><strong class="tabular">${hr ? hr + " bpm" : "—"}</strong><span class="info-note">30 dias</span></div>
+        </div>
+        <div class="chart-box" id="cardio-chart"></div>
+        <div class="stack" style="gap:0;">${list.slice(0, 12).map(c => `<div class="row-between" style="font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--border); gap:6px;">
+            <span>${fmtDate(c.date)} • <strong class="tabular">${c.distanceKm != null ? fmtNum(c.distanceKm, 2) + " km" : "—"}</strong> • ${Math.round(c.durationMin)} min${cardioPace(c) ? ` • ${fmtPace(cardioPace(c))}` : ""}${c.avgHr ? ` • ${c.avgHr} bpm` : ""}</span>
+            <button class="btn btn-outline btn-xs" onclick="deleteCardio('${c.id}')" title="Excluir">✕</button></div>`).join("")}</div>
+        ${list.length > 12 ? `<div class="info-note">Mostrando 12 de ${list.length}.</div>` : ""}`;
+      renderBarChartSVG("cardio-chart", bars, { unit: "km", dec: 1, labelEvery: 2 });
+    }
+    // Carga do cardio nas pernas/core (séries equivalentes a cada 10 min)
+    const CARDIO_LOAD = { corrida: { "Pernas": 1, "Core": 0.3 }, trilha: { "Pernas": 0.6, "Core": 0.2 }, bike: { "Pernas": 0.7 }, "elíptico": { "Pernas": 0.5 }, caminhada: { "Pernas": 0.15 } };
+
+    /* ---------- Dor muscular (check-in rápido) ---------- */
+    const SORE_LEVELS = ["Sem dor", "Leve", "Moderada", "Forte"];
+    const SORE_CAP = [100, 80, 60, 35];
+    function sorenessToday() { return (appData.sorenessByDate || {})[todayISO()] || null; }
+    function cycleSoreness(g) {
+      if (!appData.sorenessByDate) appData.sorenessByDate = {};
+      const k = todayISO();
+      const cur = appData.sorenessByDate[k] || { groups: {} };
+      const lvl = ((cur.groups[g] || 0) + 1) % 4;
+      cur.groups = { ...cur.groups, [g]: lvl };
+      if (!lvl) delete cur.groups[g];
+      cur.updatedAt = Date.now();
+      appData.sorenessByDate[k] = cur;
+      saveData();
+      vibrate(10);
+      renderSorenessCard();
+      if (currentTab === "analises") renderRecoveryPanel();
+    }
+    function renderSorenessCard() {
+      const el = document.getElementById("soreness-grid");
+      if (!el) return;
+      const s = sorenessToday();
+      el.innerHTML = LM_GROUPS.map(g => {
+        const l = (s && s.groups[g]) || 0;
+        return `<button class="sore-btn sore-${l}" onclick="cycleSoreness('${g}')"><strong>${g}</strong><span>${SORE_LEVELS[l]}</span></button>`;
+      }).join("");
+    }
+
+    /* ---------- Trocas de exercício (platô) ---------- */
+    const EXERCISE_LIBRARY = {
+      "Peito": ["Supino Reto Barra", "Supino Reto Halteres", "Supino Inclinado Barra", "Supino Inclinado Halteres", "Supino Máquina", "Supino Inclinado Smith", "Paralelas", "Flexão de Braço", "Crucifixo Halteres", "Crossover", "Peck Deck"],
+      "Costas": ["Puxada Aberta", "Puxada Supinada", "Puxada Triângulo", "Barra Fixa", "Remada Curvada Barra", "Remada Baixa Triângulo", "Remada Unilateral Halter", "Remada Máquina", "Remada Cavalinho", "Pulldown Braço Estendido"],
+      "Pernas": ["Agachamento Livre", "Agachamento Smith", "Hack Machine", "Leg Press 45°", "Búlgaro", "Afundo", "Cadeira Extensora", "Stiff com Barra", "Stiff Halteres", "Mesa Flexora", "Cadeira Flexora", "Elevação Pélvica"],
+      "Ombros": ["Desenvolvimento Halteres", "Desenvolvimento Máquina", "Desenvolvimento Militar Barra", "Elevação Lateral", "Elevação Lateral Polia", "Elevação Lateral Máquina", "Crucifixo Inverso", "Face Pull"],
+      "Bíceps": ["Rosca Direta Barra W", "Rosca Alternada Halteres", "Rosca Martelo", "Rosca Scott", "Rosca Polia", "Rosca Inclinada Halteres"],
+      "Tríceps": ["Tríceps Corda", "Tríceps Barra Polia", "Tríceps Testa", "Tríceps Francês Halter", "Tríceps Unilateral Polia", "Supino Fechado"],
+      "Core": ["Prancha Abdominal", "Abdominal Polia", "Elevação de Pernas", "Pallof Press", "Roda Abdominal", "Dead Bug"]
+    };
+    const COMPOUND_RE = /supino|puxada|barra fixa|remada|agach|leg press|hack|búlgaro|afundo|stiff|terra|desenvolvimento|paralelas|flexão|elevação pélvica/i;
+    function substitutesFor(name, muscle) {
+      const key = (name || "").trim().toLowerCase();
+      const comp = COMPOUND_RE.test(name);
+      const hist = new Set();
+      appData.workoutHistory.forEach(h => (h.exercises || []).forEach(e => hist.add((e.name || "").trim().toLowerCase())));
+      const inFichas = new Set(appData.workouts.flatMap(w => (w.exercises || []).map(e => (e.name || "").trim().toLowerCase())));
+      return (EXERCISE_LIBRARY[muscle] || []).filter(n => n.toLowerCase() !== key && !inFichas.has(n.toLowerCase()))
+        .map(n => ({ name: n, comp: COMPOUND_RE.test(n), known: hist.has(n.toLowerCase()) }))
+        .sort((a, b) => (b.comp === comp) - (a.comp === comp) || b.known - a.known);
+    }
+    let swapTarget = null;
+    function openSwapSheet(name, muscle) {
+      if (activeSession) return showToast("Finalize ou cancele o treino em andamento antes de trocar exercícios.", "error");
+      swapTarget = { name, muscle };
+      const fichas = appData.workouts.filter(w => (w.exercises || []).some(e => (e.name || "").trim().toLowerCase() === name.trim().toLowerCase()));
+      const subs = substitutesFor(name, muscle);
+      const t = exerciseTrend(name);
+      document.getElementById("swap-title").textContent = `Trocar ${name}`;
+      document.getElementById("swap-body").innerHTML = `
+        <div class="overload-box"><div class="row wrap" style="gap:6px;"><span class="badge ${TREND_INFO[t.status].tone}">${TREND_INFO[t.status].label}</span><span class="info-note">${esc(muscle)}</span></div>
+          <div style="font-size:12.5px; color:var(--text-soft);">${esc(trendAdvice(t, volumeAnalysis()))}</div></div>
+        ${fichas.length ? "" : `<div class="info-note">Este exercício não está em nenhuma ficha atual.</div>`}
+        <div class="info-note">Escolha um substituto do mesmo grupo${COMPOUND_RE.test(name) ? " (compostos primeiro)" : ""}. O histórico do exercício antigo continua salvo; para voltar, troque de novo.</div>
+        <div class="stack" style="gap:6px;">${subs.map((s, i) => `<div class="row-between" style="gap:6px; padding:6px 0; border-bottom:1px solid var(--border);">
+            <span style="font-size:13px;"><strong>${esc(s.name)}</strong>${s.known ? ` <span class="badge badge-musgo">tem histórico</span>` : ""}${s.comp ? ` <span class="badge badge-muted">composto</span>` : ""}</span>
+            ${fichas.length ? `<button class="btn btn-primary btn-xs" onclick="applySwap(${i})">Usar</button>` : ""}</div>`).join("") || `<div class="info-note">Sem sugestões para este grupo.</div>`}</div>`;
+      swapTarget.subs = subs;
+      openSheet("sheet-swap");
+    }
+    function applySwap(i) {
+      const s = swapTarget && swapTarget.subs[i];
+      if (!s) return;
+      const old = swapTarget.name, key = old.trim().toLowerCase();
+      const last = getLastExerciseLog(s.name);
+      const lastW = last ? Math.max(0, ...((last.sets || []).filter(x => x.type !== "W").map(x => Number(x.weight) || 0)), Number(last.weight) || 0) : 0;
+      let n = 0;
+      appData.workouts.forEach(w => {
+        let changed = false;
+        w.exercises = (w.exercises || []).map(e => {
+          if ((e.name || "").trim().toLowerCase() !== key) return e;
+          changed = true; n++;
+          return { ...e, name: s.name, compound: s.comp, weight: lastW, step: undefined, unit: /prancha|dead bug/i.test(s.name) ? (e.unit || "") : "",
+            cue: `No lugar de ${old} (platô). ${lastW ? "Carga do seu último registro." : "Primeira vez: ache a carga que deixa 2 reps sobrando."}`, swappedFrom: old };
+        });
+        if (changed) w.updatedAt = Date.now();
+      });
+      saveData();
+      closeSheet("sheet-swap");
+      renderAnalysisTab();
+      showToast(`${old} → ${s.name} em ${plural(n, "ficha", "fichas")}.`);
+    }
+
+    /* ---------- Lembrete de mesclagem e compartilhamento ---------- */
+    async function shareBackup() {
+      const includePhotos = document.getElementById("backup-include-photos")?.checked;
+      appData.lastBackupAt = new Date().toISOString();
+      saveData();
+      const payload = { ...appData, exportedAt: appData.lastBackupAt };
+      if (includePhotos) payload.progressPhotos = photosCache;
+      const name = `xietaz-fit-backup-${todayISO()}.json`;
+      const file = new File([JSON.stringify(payload)], name, { type: "application/json" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Backup Xietaz Fit", text: "Abra no outro celular: Análises > Backup & Dados > Mesclar JSON." });
+          renderBackupAlert();
+          return;
+        }
+      } catch (err) { if (err && err.name === "AbortError") return; }
+      exportBackupJSON(!!includePhotos);
     }
 
     /* ---------- Relatórios ---------- */
@@ -5340,10 +5824,23 @@
       const strength = Object.values(exMap).map(x => ({ ...x, pct: x.n > 1 ? (x.last - x.first) / x.first * 100 : null, trend: exerciseTrend(x.name).status }))
         .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
       const planRows = appData.plan ? planPhaseResults().filter(x => x.n && x.to >= start) : [];
+      // Cardio por tipo no período
+      const cardioIn = (appData.cardio || []).filter(c => inRange(c.date, start, end));
+      const cardio = {};
+      cardioIn.forEach(c => {
+        const x = cardio[c.type] = cardio[c.type] || { n: 0, km: 0, min: 0, kmD: 0, minD: 0, hrS: 0, hrN: 0 };
+        x.n++; x.km += c.distanceKm || 0; x.min += c.durationMin || 0;
+        if (c.distanceKm > 0.2) { x.kmD += c.distanceKm; x.minD += c.durationMin; }
+        if (c.avgHr) { x.hrS += c.avgHr; x.hrN++; }
+      });
+      // Peso: média dos 7 primeiros e 7 últimos dias do período (pesagens diárias)
+      const dw = dailyWeights();
+      const wA = weightWindow(dw, addDaysISO(start, 6)), wZ = weightWindow(dw, end);
+      const weightAvg = wA.n && wZ.n && days >= 14 ? [wA.avg, wZ.avg] : null;
       const jj = Object.entries(appData.jjByDate || {}).filter(([d]) => inRange(d, start, end));
       const jjCount = { total: jj.length, forte: jj.filter(([, v]) => v === "forte").length, normal: jj.filter(([, v]) => v === "normal").length, leve: jj.filter(([, v]) => v === "leve").length };
 
-      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, bodySeries, habits, volSeries, strength, planRows, jj: jjCount, perWeek: sessions.length / (days / 7) };
+      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, bodySeries, habits, volSeries, strength, planRows, cardio, weightAvg, jj: jjCount, perWeek: sessions.length / (days / 7) };
     }
 
     function reportVolDelta(r) { return r.prevVol > 0 ? ((r.vol - r.prevVol) / r.prevVol) * 100 : null; }
@@ -5382,6 +5879,12 @@
         L.push("Séries por grupo muscular (média semanal):");
         ms.forEach(([m, n]) => L.push(`  - ${m}: ${fmtNum(n, n % 1 ? 1 : 0)} (${fmtNum(n / (r.days / 7), 1)}/sem • ${volumeZone(m, n / Math.max(1, r.days / 7)).label})`));
       }
+      const ctx = Object.entries(r.cardio);
+      if (ctx.length) {
+        L.push("");
+        L.push("== CORRIDA & CARDIO ==");
+        ctx.forEach(([t, x]) => L.push(`  - ${CARDIO_LABEL[t] || t}: ${x.n} sessão(ões), ${fmtNum(x.km, 1)} km, ${Math.round(x.min)} min${x.kmD ? `, ritmo ${fmtPace(x.minD / x.kmD)}` : ""}${x.hrN ? `, FC ${Math.round(x.hrS / x.hrN)} bpm` : ""}`));
+      }
       L.push("");
       L.push("== RECORDES (1RM ESTIMADO) ==");
       if (r.prs.length) r.prs.forEach(p => L.push(`  - ${fmtDate(p.date)} ${p.name}: ${p.txt} → ${fmtNum(p.rm, 1)} kg (${fmtSigned(p.gain, 1)} kg no período${p.count > 1 ? `, ${p.count} recordes` : ""})`));
@@ -5406,6 +5909,7 @@
         L.push(`Massa gorda: ${d(r.body.fat[0], r.body.fat[1], 1, "kg")}`);
         L.push(`Cintura: ${d(r.body.waist[0], r.body.waist[1], 1, "cm")}`);
       } else L.push("  Sem avaliações no período.");
+      if (r.weightAvg) L.push(`Pesagens diárias (média 7 dias): ${fmtNum(r.weightAvg[0], 1)} → ${fmtNum(r.weightAvg[1], 1)} kg (${fmtSigned(r.weightAvg[1] - r.weightAvg[0], 1)})`);
       L.push("");
       L.push("== HÁBITOS ==");
       Object.entries(r.habits).forEach(([k, h]) => {
@@ -5495,6 +5999,10 @@
       } else H.push(`<p class="rp-empty">Nenhuma sessão no período.</p>`);
       H.push(`</section>`);
 
+      // Cardio
+      const ct = Object.entries(r.cardio);
+      if (ct.length) H.push(`<section class="rp-sec rp-block"><h2>Corrida &amp; cardio <small>Samsung Health</small></h2><table class="rp-table"><thead><tr><th>Atividade</th><th class="num">Sessões</th><th class="num">Distância</th><th class="num">Tempo</th><th class="num">Ritmo médio</th><th class="num">FC média</th></tr></thead><tbody>${ct.map(([t, x]) => `<tr><td>${esc(CARDIO_LABEL[t] || t)}</td><td class="num">${x.n}</td><td class="num">${fmtNum(x.km, 1)} km</td><td class="num">${Math.round(x.min)} min</td><td class="num">${x.kmD ? fmtPace(x.minD / x.kmD) : "—"}</td><td class="num">${x.hrN ? Math.round(x.hrS / x.hrN) + " bpm" : "—"}</td></tr>`).join("")}</tbody></table></section>`);
+
       // Recordes
       H.push(`<section class="rp-sec"><h2>Recordes <small>1RM estimado</small></h2>`);
       H.push(r.prs.length ? `<table class="rp-table"><thead><tr><th>Data</th><th>Exercício</th><th class="num">Série</th><th class="num">1RM</th><th class="num">Ganho no período</th></tr></thead><tbody>${r.prs.map(p => `<tr><td>${fmtDateShort(p.date)}</td><td>${esc(p.name)}${p.count > 1 ? ` <span class="rp-tag">${p.count}×</span>` : ""}</td><td class="num">${esc(p.txt)}</td><td class="num">${fmtNum(p.rm, 1)} kg</td><td class="num">${delta(p.gain, 1, " kg", "up")}</td></tr>`).join("")}</tbody></table><p class="rp-note">Uma linha por exercício, com o último recorde do período. Conta recorde quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%.</p>` : `<p class="rp-empty">Nenhum recorde no período (conta quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%).</p>`);
@@ -5523,7 +6031,8 @@
         const cChart = rpLineSVG(r.bodySeries.map(m => ({ date: m.date, v: m.waist })), { dec: 1, title: "Cintura", w: 340, h: 140 });
         if (wChart || cChart) H.push(`<div class="rp-charts2">${wChart ? `<div class="rp-block rp-chart"><div class="rp-chart-title">Peso (kg)</div>${wChart}</div>` : ""}${cChart ? `<div class="rp-block rp-chart"><div class="rp-chart-title">Cintura (cm)</div>${cChart}</div>` : ""}</div>`);
         if (b.single) H.push(`<p class="rp-note">Só há uma avaliação até o fim do período. Registre outra para ver a variação.</p>`);
-      } else H.push(`<p class="rp-empty">Sem avaliações no período.</p>`);
+        if (r.weightAvg) H.push(`<p class="rp-line" style="margin-top:8px;">Pesagens diárias (média de 7 dias): ${fmtNum(r.weightAvg[0], 1)} → ${fmtNum(r.weightAvg[1], 1)} kg (${delta(r.weightAvg[1] - r.weightAvg[0], 1, " kg", weightGood)}).</p>`);
+      } else H.push(r.weightAvg ? `<p class="rp-line">Pesagens diárias (média de 7 dias): ${fmtNum(r.weightAvg[0], 1)} → ${fmtNum(r.weightAvg[1], 1)} kg (${delta(r.weightAvg[1] - r.weightAvg[0], 1, " kg", null)}). Sem avaliações completas no período.</p>` : `<p class="rp-empty">Sem avaliações no período.</p>`);
       H.push(`</section>`);
 
       // Hábitos
@@ -6003,6 +6512,13 @@
       mergeList("workoutHistory", "h:");
       mergeList("measurements", "m:");
       mergeList("planHistory", "plh:");
+      mergeList("weightLog", "wl:");
+      mergeList("cardio", "c:");
+      // Dor muscular por dia: vale o registro mais recente
+      for (const [d, v] of Object.entries(rem.sorenessByDate)) {
+        const cur = out.sorenessByDate[d];
+        if (!cur || ts(v) > ts(cur)) out.sorenessByDate[d] = v;
+      }
 
       // Uma avaliação por dia: fica a mais recente
       const byDate = new Map();
@@ -6048,7 +6564,10 @@
       added.treinos = newIds("workoutHistory");
       added.medidas = newIds("measurements");
       added.fichas = newIds("workouts");
+      added.pesagens = newIds("weightLog");
+      added.cardio = newIds("cardio");
       out.lastBackupAt = local.lastBackupAt || rem.lastBackupAt || null;
+      out.lastMergeAt = local.lastMergeAt || null;
       return { data: out, added };
     }
 
@@ -6079,6 +6598,7 @@
         delete parsed.exportedAt;
         const { data, added } = mergeAppData(appData, parsed);
         appData = data;
+        appData.lastMergeAt = new Date().toISOString();
         migratePlan();
         saveData();
         // Fotos: adiciona as que faltam e remove as apagadas no outro aparelho
@@ -6096,6 +6616,8 @@
         if (added.medidas) parts.push(`${added.medidas} avaliação(ões)`);
         if (added.fichas) parts.push(`${added.fichas} ficha(s)`);
         if (added.dias) parts.push(`${added.dias} dia(s) de hábitos`);
+        if (added.pesagens) parts.push(`${added.pesagens} pesagem(ns)`);
+        if (added.cardio) parts.push(`${added.cardio} atividade(s) de cardio`);
         if (newPhotos) parts.push(`${newPhotos} foto(s)`);
         showToast(parts.length ? `Mesclado! Novos: ${parts.join(", ")}.` : "Mesclado! Nada novo no arquivo.");
       });

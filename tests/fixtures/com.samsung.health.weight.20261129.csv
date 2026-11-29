@@ -1,0 +1,5 @@
+com.samsung.health.weight,6313007,4
+start_time,body_fat,skeletal_muscle_mass,weight,fat_free_mass,height,time_offset,datauuid,
+2026-11-24 10:05:00.000,25.9,40.3,100.6,74.5,180,UTC-0300,w1,
+2026-11-25 10:05:00.000,27.5,40.1,101.1,73.3,180,UTC-0300,w2,
+2026-11-26 10:05:00.000,,,,,180,UTC-0300,w3,
