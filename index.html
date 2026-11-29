@@ -6,9 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Musgo Fit Pro" />
+  <meta name="apple-mobile-web-app-title" content="Xietaz Fit" />
   <meta name="theme-color" id="meta-theme-color" content="#F5F7F4" />
-  <title>Musgo Fit Pro — Treinos, Corpo &amp; Performance</title>
+  <title>Xietaz Fit — Treinos, Corpo &amp; Performance</title>
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -901,19 +901,6 @@
     .risk-ok { color: var(--success); }
     .risk-mid { color: var(--amber); }
     .risk-high { color: var(--danger); }
-    .report-pre {
-      white-space: pre-wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.5;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin: 0;
-      max-height: 50vh;
-      overflow: auto;
-    }
     .backup-alert {
       display: flex;
       align-items: center;
@@ -928,10 +915,56 @@
       font-weight: 700;
     }
 
+    /* Relatório (prévia na tela e PDF): sempre em "papel" claro */
+    .rp { background: #fff; color: #16221B; font-size: 12.5px; line-height: 1.45; border: 1px solid var(--border); border-radius: 14px; padding: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 3px solid #1F3A2A; margin-bottom: 14px; }
+    .rp-brand { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #3A5F46; }
+    .rp-title { font-size: 20px; font-weight: 800; color: #1F3A2A; }
+    .rp-meta { font-size: 11.5px; color: #435449; text-align: right; }
+    .rp-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+    .rp-kpi { background: #EDF2EC; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+    .rp-kpi-label { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6A7C70; }
+    .rp-kpi-value { font-size: 20px; font-weight: 800; color: #1F3A2A; font-variant-numeric: tabular-nums; }
+    .rp-kpi-sub { font-size: 11px; color: #435449; }
+    .rp-sec { margin-top: 18px; }
+    .rp h2 { font-size: 14px; font-weight: 800; color: #1F3A2A; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #CBD6CB; break-after: avoid; page-break-after: avoid; }
+    .rp h2 small { font-size: 11px; font-weight: 600; color: #6A7C70; margin-left: 6px; }
+    .rp-line { margin: 0 0 10px; color: #435449; }
+    .rp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .rp-table th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #6A7C70; text-align: left; padding: 6px 6px; border-bottom: 1px solid #CBD6CB; }
+    .rp-table td { padding: 5px 6px; border-bottom: 1px solid #EDF2EC; vertical-align: top; }
+    .rp-table tbody tr:nth-child(even) td { background: #F7FAF6; }
+    .rp-table .num { text-align: right; white-space: nowrap; }
+    .rp-table thead { display: table-header-group; }
+    .rp-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .rp-bar-col { width: 28%; }
+    .rp-bar { display: inline-block; height: 8px; border-radius: 4px; background: #5E8A6B; vertical-align: middle; }
+    .rp-chart { margin: 4px 0 12px; }
+    .rp-chart-title { font-size: 11px; font-weight: 700; color: #435449; margin-bottom: 2px; }
+    .rp-charts2 { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+    .rp-svg { width: 100%; height: auto; display: block; }
+    .rp-svg-lbl { font-size: 12px; fill: #6A7C70; font-family: inherit; }
+    .rp-svg-val { font-size: 12px; fill: #1F3A2A; font-weight: 700; font-family: inherit; }
+    .rp-delta { font-weight: 700; white-space: nowrap; }
+    .rp-tag { display: inline-block; font-size: 10px; font-weight: 800; color: #3A5F46; background: #E4EFE7; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+    .rp-good { color: #247A4B; }
+    .rp-bad { color: #C2413B; }
+    .rp-empty { color: #6A7C70; font-style: italic; margin: 0; }
+    .rp-note { font-size: 11px; color: #6A7C70; margin: 6px 0 0; }
+    .rp-foot { margin-top: 18px; padding-top: 8px; border-top: 1px solid #CBD6CB; font-size: 10.5px; color: #6A7C70; }
+    .rp-block { break-inside: avoid; page-break-inside: avoid; }
+    @media (max-width: 480px) { .rp-meta { text-align: left; } }
+    @media (min-width: 560px) { .rp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rp-charts2 { grid-template-columns: 1fr 1fr; } }
+
+    @page { size: A4; margin: 14mm 14mm 16mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 9pt; color: #6A7C70; } }
     @media print {
+      html, body { background: #fff !important; }
       body > *:not(#print-area) { display: none !important; }
       #print-area { display: block !important; }
-      #print-area pre { white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11pt; color: #000; }
+      #print-area .rp { border: 0; border-radius: 0; padding: 0; font-size: 10pt; }
+      #print-area .rp-kpis { grid-template-columns: repeat(3, 1fr); }
+      #print-area .rp-charts2 { grid-template-columns: 1fr 1fr; }
+      #print-area .rp-title { font-size: 18pt; }
     }
   </style>
 </head>
@@ -947,7 +980,7 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">Musgo Fit Pro</div>
+          <div class="brand-title">Xietaz Fit</div>
           <div class="brand-sub" id="header-date-label">Performance &amp; Corpo</div>
         </div>
       </div>
@@ -1187,7 +1220,7 @@
       <div class="row-between wrap">
         <div>
           <h2 class="card-title" style="font-size:19px;">Fotos de Progresso</h2>
-          <p class="card-sub" id="photos-storage-info">IndexedDB local (MusgoFitDB)</p>
+          <p class="card-sub" id="photos-storage-info">Fotos guardadas neste aparelho</p>
         </div>
         <div class="row" style="gap:6px;">
           <button class="btn btn-outline btn-sm" onclick="openComparePhotosSheet()">Comparar</button>
@@ -1712,17 +1745,17 @@
       </div>
       <div class="sheet-body stack">
         <div class="chips" id="report-sheet-chips"></div>
-        <pre id="report-text" class="report-pre"></pre>
+        <div id="report-view"></div>
       </div>
       <div class="sheet-footer">
         <button class="btn btn-outline btn-sm" onclick="copyReport()">Copiar</button>
         <button class="btn btn-soft btn-sm" onclick="downloadReport()">Baixar .txt</button>
-        <button class="btn btn-primary btn-sm" onclick="printReport()">Imprimir / PDF</button>
+        <button class="btn btn-primary btn-sm" onclick="printReport()">Salvar PDF</button>
       </div>
     </div>
   </div>
 
-  <div id="print-area" style="display:none;"><pre id="print-pre"></pre></div>
+  <div id="print-area" style="display:none;"></div>
 
   <!-- 10. Confirmação Genérica (substitui alert/confirm) -->
   <div id="sheet-confirm" class="sheet-backdrop hidden">
@@ -4168,7 +4201,7 @@
     function renderPhotosGallery() {
       const totalBytes = photosCache.reduce((a, p) => a + (p.bytes || 0), 0);
       document.getElementById("photos-storage-info").textContent =
-        `${photoMode === "indexeddb" ? "IndexedDB (MusgoFitDB)" : "Memória local"} • ${fmtBytes(totalBytes)}`;
+        `${photoMode === "indexeddb" ? "Fotos neste aparelho" : "Memória local"} • ${fmtBytes(totalBytes)}`;
       document.getElementById("photos-count-badge").textContent = `${photosCache.length} foto(s)`;
 
       const angle = document.getElementById("photo-angle-filter")?.value || "all";
@@ -4614,6 +4647,15 @@
     let reportPeriod = "30";
     function setReportPeriod(v) { reportPeriod = v; renderReportCard(); if (!document.getElementById("sheet-report").classList.contains("hidden")) openReportSheet(); }
 
+    // Séries de trabalho de um exercício (sem aquecimento), igual ao critério do volume
+    function workSetCount(e) {
+      if (Array.isArray(e.sets) && e.sets.length && !e.setsApprox) return e.sets.filter(s => s.type !== "W").length;
+      return Number(e.setsDone) || 0;
+    }
+    const HABIT_META = { protein: ["Proteína", "g", 0], water: ["Água", "L", 1], calories: ["Calorias", "kcal", 0], sleep: ["Sono", "h", 1] };
+    // Calorias: dentro da meta = não passar de 5% acima. Demais: atingir pelo menos 95%.
+    function habitHit(k, v, goal) { return goal ? (k === "calories" ? v <= goal * 1.05 : v >= goal * 0.95) : false; }
+
     function buildReport(days) {
       const end = todayISO();
       const start = daysAgoISO(days - 1);
@@ -4628,25 +4670,37 @@
       let sets = 0;
       sessions.forEach(h => (h.exercises || []).forEach(e => {
         const m = MUSCLE_GROUPS.includes(e.muscle) ? e.muscle : "Outros";
-        muscles[m] = (muscles[m] || 0) + (Number(e.setsDone) || 0);
-        sets += Number(e.setsDone) || 0;
+        const n = workSetCount(e);
+        muscles[m] = (muscles[m] || 0) + n;
+        sets += n;
       }));
 
-      // PRs no período: melhor 1RM da sessão maior que tudo antes dela
-      const prs = [];
+      // Recordes: sessão em que o 1RM estimado supera tudo o que veio antes (inclusive no período)
+      // por pelo menos 1 kg e 1%. A primeira vez que um exercício aparece é só a referência.
+      // Uma linha por exercício: último recorde e ganho total sobre a referência do início do período.
+      const prMap = {};
       sessions.forEach(h => (h.exercises || []).forEach(e => {
         if (isTimed(e)) return;
+        const key = (e.name || "").trim().toLowerCase();
         const work = (e.sets || []).filter(st => st.type !== "W");
-        let best = 0, bs = null;
-        (work.length ? work : [e]).forEach(st => { const r = calc1RMEpley(st.weight, st.reps); if (r > best) { best = r; bs = st; } });
-        const before = exerciseBest1RM(e.name, h.date);
-        if (before > 0 && best > before + 0.5) prs.push({ date: h.date, name: e.name, txt: `${fmtKg(bs.weight)} × ${bs.reps}`, rm: best, gain: best - before });
+        let rm = 0, bs = null;
+        (work.length ? work : [e]).forEach(st => { const v = calc1RMEpley(st.weight, st.reps); if (v > rm) { rm = v; bs = st; } });
+        if (rm <= 0) return;
+        if (!prMap[key]) { const before = exerciseBest1RM(e.name, start); prMap[key] = { name: e.name, base: before, best: before, count: 0, last: null }; }
+        const x = prMap[key];
+        if (x.best <= 0) { x.base = x.best = rm; return; }
+        if (rm - x.best >= Math.max(1, x.best * 0.01)) { x.count++; x.last = { date: h.date, rm, txt: `${fmtKg(bs.weight)} × ${bs.reps}` }; }
+        x.best = Math.max(x.best, rm);
       }));
+      const prs = Object.values(prMap).filter(x => x.count > 0)
+        .map(x => ({ name: x.name, date: x.last.date, txt: x.last.txt, rm: x.last.rm, gain: x.last.rm - x.base, count: x.count }))
+        .sort((a, b) => a.date.localeCompare(b.date));
 
-      // Corpo: primeira e última avaliação no período (ou última antes do início como base)
+      // Corpo: última avaliação antes do período como base (ou a primeira dentro dele) até a última do período
       const ms = [...appData.measurements].sort((a, b) => a.date.localeCompare(b.date));
       const mIn = ms.filter(m => inRange(m.date, start, end));
-      const mBase = [...ms].filter(m => m.date < start).pop() || mIn[0];
+      const mPrev = ms.filter(m => m.date < start).pop();
+      const mBase = mPrev || mIn[0];
       const mLast = mIn[mIn.length - 1];
       let body = null;
       if (mLast && mBase && mBase !== mLast) {
@@ -4661,49 +4715,80 @@
         const b = computeBodyMetrics(mLast);
         body = { single: true, to: mLast.date, weight: [null, mLast.weight], bf: [null, b?.bf], lean: [null, b?.leanMass], fat: [null, b?.fatMass], waist: [null, mLast.waist] };
       }
+      const bodySeries = (mPrev ? [mPrev] : []).concat(mIn);
 
-      // Hábitos
+      // Hábitos: média nos dias registrados, mas sempre informando o total de dias do período
       const habits = {};
-      ["protein", "water", "calories", "sleep"].forEach(k => {
+      Object.keys(HABIT_META).forEach(k => {
         let n = 0, sum = 0, hit = 0;
         const goal = Number(appData.goals[k]) || 0;
         for (let i = 0; i < days; i++) {
           const v = Number(appData.habitsByDate?.[daysAgoISO(i)]?.[k]) || 0;
-          if (v > 0) { n++; sum += v; if (goal && v >= goal * 0.95) hit++; }
+          if (v > 0) { n++; sum += v; if (habitHit(k, v, goal)) hit++; }
         }
         habits[k] = { n, avg: n ? sum / n : null, hit, goal };
       });
 
-      const weeksInPeriod = days / 7;
-      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, habits, perWeek: sessions.length / weeksInPeriod };
+      // Volume em blocos: semanas (até 90 dias) ou meses (1 ano)
+      const buckets = [];
+      if (days > 90) {
+        const t = isoToDate(end);
+        for (let i = 11; i >= 0; i--) {
+          const d = new Date(t.getFullYear(), t.getMonth() - i, 1);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          buckets.push({ label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), match: h => h.date.slice(0, 7) === key });
+        }
+      } else if (days <= 7) {
+        for (let i = days - 1; i >= 0; i--) {
+          const d = daysAgoISO(i);
+          buckets.push({ label: `${isoToDate(d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")} ${d.slice(8)}`, match: h => h.date === d });
+        }
+      } else {
+        const nW = Math.ceil(days / 7);
+        for (let i = nW - 1; i >= 0; i--) {
+          const b = daysAgoISO(i * 7), a = i === nW - 1 ? start : daysAgoISO(i * 7 + 6);
+          buckets.push({ label: fmtDateShort(a), match: h => h.date >= a && h.date <= b });
+        }
+      }
+      const volSeries = buckets.map(b => { const ss = sessions.filter(b.match); return { label: b.label, value: ss.reduce((x, h) => x + sessionVolume(h), 0), n: ss.length }; });
+
+      const jj = Object.entries(appData.jjByDate || {}).filter(([d]) => inRange(d, start, end));
+      const jjCount = { total: jj.length, forte: jj.filter(([, v]) => v === "forte").length, normal: jj.filter(([, v]) => v === "normal").length, leve: jj.filter(([, v]) => v === "leve").length };
+
+      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, bodySeries, habits, volSeries, jj: jjCount, perWeek: sessions.length / (days / 7) };
     }
+
+    function reportVolDelta(r) { return r.prevVol > 0 ? ((r.vol - r.prevVol) / r.prevVol) * 100 : null; }
 
     function renderReportCard() {
       renderChips("report-period-chips", REPORT_PERIODS, reportPeriod, "setReportPeriod");
       const r = buildReport(Number(reportPeriod));
-      const dv = r.prevVol > 0 ? ((r.vol - r.prevVol) / r.prevVol) * 100 : null;
+      const dv = reportVolDelta(r);
+      const b = r.body;
+      const pesoVal = !b ? "—" : b.single ? `${fmtNum(b.weight[1], 1)} kg` : fmtSigned(b.weight[1] - b.weight[0], 1, " kg");
+      const pesoSub = !b ? "sem avaliações no período" : b.single ? `última avaliação ${fmtDateShort(b.to)}` : `${fmtDateShort(b.from)} → ${fmtDateShort(b.to)}`;
       document.getElementById("report-kpis").innerHTML = `
         <div class="kpi-card"><span class="kpi-label">Treinos</span><span class="kpi-value tabular">${r.sessions.length}</span><span class="card-sub">${fmtNum(r.perWeek, 1)}/semana</span></div>
-        <div class="kpi-card"><span class="kpi-label">Volume</span><span class="kpi-value tabular">${fmtNum(r.vol / 1000, 1)} t</span><span class="card-sub">${dv !== null ? `${dv > 0 ? "+" : ""}${fmtNum(dv, 0)}% vs. período anterior` : "sem período anterior"}</span></div>
-        <div class="kpi-card"><span class="kpi-label">Recordes</span><span class="kpi-value tabular">${r.prs.length}</span><span class="card-sub">PRs de 1RM estimado</span></div>
-        <div class="kpi-card"><span class="kpi-label">Peso</span><span class="kpi-value tabular">${r.body && r.body.weight[0] != null ? `${r.body.weight[1] - r.body.weight[0] > 0 ? "+" : ""}${fmtNum(r.body.weight[1] - r.body.weight[0], 1)} kg` : r.body ? fmtNum(r.body.weight[1], 1) + " kg" : "—"}</span><span class="card-sub">${r.body && !r.body.single ? `${fmtDateShort(r.body.from)} → ${fmtDateShort(r.body.to)}` : "variação no período"}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Volume</span><span class="kpi-value tabular">${fmtNum(r.vol / 1000, 1)} t</span><span class="card-sub">${dv !== null ? `${fmtSigned(dv, 0, "%")} vs. período anterior` : "sem período anterior"}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Recordes</span><span class="kpi-value tabular">${r.prs.length}</span><span class="card-sub">exercícios com novo 1RM</span></div>
+        <div class="kpi-card"><span class="kpi-label">Peso</span><span class="kpi-value tabular">${pesoVal}</span><span class="card-sub">${pesoSub}</span></div>
       `;
     }
 
+    // Texto puro (Copiar / Baixar .txt)
     function reportText(r) {
       const L = [];
-      const d = (a, b, dec, u) => (a == null || b == null) ? (b != null ? `${fmtNum(b, dec)} ${u}` : "—") : `${fmtNum(a, dec)} → ${fmtNum(b, dec)} ${u} (${b - a > 0 ? "+" : ""}${fmtNum(b - a, dec)})`;
-      L.push("MUSGO FIT PRO — RELATÓRIO");
+      const d = (a, b, dec, u) => (a == null && b == null) ? "—" : (a == null || b == null) ? `${fmtNum(b ?? a, dec)} ${u}` : `${fmtNum(a, dec)} → ${fmtNum(b, dec)} ${u} (${fmtSigned(b - a, dec)})`;
+      L.push("XIETAZ FIT — RELATÓRIO");
       L.push(`Período: ${fmtDate(r.start)} a ${fmtDate(r.end)} (${r.days} dias)`);
       L.push(`Gerado em: ${new Date().toLocaleString("pt-BR")}`);
       L.push("");
       L.push("== TREINOS ==");
       L.push(`Sessões: ${r.sessions.length} (${fmtNum(r.perWeek, 1)} por semana; meta ${appData.goals.weeklyWorkouts || "—"})`);
-      const jjDays = Object.entries(appData.jjByDate || {}).filter(([d]) => d >= r.start && d <= r.end);
-      L.push(`Jiu-jitsu: ${jjDays.length} treino(s) (${jjDays.filter(([, v]) => v === "forte").length} forte, ${jjDays.filter(([, v]) => v === "normal").length} normal, ${jjDays.filter(([, v]) => v === "leve").length} técnico/leve)`);
+      if (r.jj.total) L.push(`Jiu-jitsu: ${r.jj.total} treino(s) (${r.jj.forte} forte, ${r.jj.normal} normal, ${r.jj.leve} técnico/leve)`);
       L.push(`Tempo total: ${r.minutes} min${r.sessions.length ? ` (média ${Math.round(r.minutes / r.sessions.length)} min/sessão)` : ""}`);
-      L.push(`Volume total: ${fmtNum(r.vol)} kg${r.prevVol > 0 ? ` (período anterior: ${fmtNum(r.prevVol)} kg)` : ""}`);
-      L.push(`Séries válidas: ${r.sets}`);
+      L.push(`Volume total: ${fmtNum(r.vol)} kg${r.prevVol > 0 ? ` (período anterior: ${fmtNum(r.prevVol)} kg; ${fmtSigned(reportVolDelta(r), 0, "%")})` : ""}`);
+      L.push(`Séries de trabalho: ${r.sets}`);
       const ms = Object.entries(r.muscles).sort((a, b) => b[1] - a[1]);
       if (ms.length) {
         L.push("Séries por grupo muscular (média semanal):");
@@ -4711,12 +4796,12 @@
       }
       L.push("");
       L.push("== RECORDES (1RM ESTIMADO) ==");
-      if (r.prs.length) r.prs.forEach(p => L.push(`  - ${fmtDate(p.date)} ${p.name}: ${p.txt} → ${fmtNum(p.rm, 1)} kg (+${fmtNum(p.gain, 1)})`));
+      if (r.prs.length) r.prs.forEach(p => L.push(`  - ${fmtDate(p.date)} ${p.name}: ${p.txt} → ${fmtNum(p.rm, 1)} kg (${fmtSigned(p.gain, 1)} kg no período${p.count > 1 ? `, ${p.count} recordes` : ""})`));
       else L.push("  Nenhum recorde no período.");
       L.push("");
       L.push("== CORPO ==");
       if (r.body) {
-        if (!r.body.single) L.push(`Comparação: ${fmtDate(r.body.from)} → ${fmtDate(r.body.to)}`);
+        L.push(r.body.single ? `Avaliação: ${fmtDate(r.body.to)} (só uma no período)` : `Comparação: ${fmtDate(r.body.from)} → ${fmtDate(r.body.to)}`);
         L.push(`Peso: ${d(r.body.weight[0], r.body.weight[1], 1, "kg")}`);
         L.push(`% Gordura: ${d(r.body.bf[0], r.body.bf[1], 1, "%")}`);
         L.push(`Massa magra: ${d(r.body.lean[0], r.body.lean[1], 1, "kg")}`);
@@ -4725,10 +4810,9 @@
       } else L.push("  Sem avaliações no período.");
       L.push("");
       L.push("== HÁBITOS ==");
-      const hn = { protein: ["Proteína", "g", 0], water: ["Água", "L", 2], calories: ["Calorias", "kcal", 0], sleep: ["Sono", "h", 1] };
       Object.entries(r.habits).forEach(([k, h]) => {
-        const [n, u, dec] = hn[k];
-        L.push(`${n}: ${h.n ? `média ${fmtNum(h.avg, dec)} ${u} em ${h.n} dia(s) registrados; meta (${fmtNum(h.goal, dec)} ${u}) atingida em ${h.hit} dia(s)` : "sem registros"}`);
+        const [n, u, dec] = HABIT_META[k];
+        L.push(`${n}: ${h.n ? `média ${fmtNum(h.avg, dec)} ${u}; registrado em ${h.n} de ${r.days} dias; dentro da meta (${fmtNum(h.goal, dec)} ${u}) em ${h.hit} dia(s)` : "sem registros"}`);
       });
       L.push("");
       L.push("== SESSÕES ==");
@@ -4739,13 +4823,123 @@
       return L.join("\n");
     }
 
+    /* Gráficos do relatório (SVG, nítidos na impressão) */
+    function rpBarSVG(items, opts = {}) {
+      const W = 640, H = 150, pl = 8, pr = 8, pt = 22, pb = 26;
+      const max = Math.max(1, ...items.map(i => i.value));
+      const bw = (W - pl - pr) / items.length;
+      const every = items.length > 8 ? 2 : 1;
+      const bars = items.map((it, i) => {
+        const h = it.value > 0 ? Math.max(2, (it.value / max) * (H - pt - pb)) : 0;
+        const x = pl + i * bw + bw * 0.18, w = bw * 0.64, y = H - pb - h;
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="#3A5F46"/>` +
+          (it.value > 0 ? `<text x="${(x + w / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" class="rp-svg-val">${esc(opts.fmt ? opts.fmt(it.value) : fmtNum(it.value))}</text>` : "") +
+          (i % every === 0 || i === items.length - 1 ? `<text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="rp-svg-lbl">${esc(it.label)}</text>` : "");
+      }).join("");
+      return `<svg viewBox="0 0 ${W} ${H}" class="rp-svg" role="img" aria-label="${esc(opts.title || "")}"><line x1="${pl}" y1="${H - pb}" x2="${W - pr}" y2="${H - pb}" stroke="#CBD6CB"/>${bars}</svg>`;
+    }
+    function rpLineSVG(points, opts = {}) {
+      const pts = points.filter(p => p.v != null && isFinite(p.v));
+      if (pts.length < 2) return "";
+      const W = opts.w || 640, H = opts.h || 190, pl = 44, pr = 16, pt = 18, pb = 26;
+      const t0 = isoToDate(pts[0].date).getTime(), t1 = isoToDate(pts[pts.length - 1].date).getTime();
+      let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+      const pad = Math.max((hi - lo) * 0.15, 0.5); lo -= pad; hi += pad;
+      const X = t => pl + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - pl - pr);
+      const Y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+      const xy = pts.map(p => [X(isoToDate(p.date).getTime()), Y(p.v)]);
+      const dec = opts.dec ?? 1;
+      const grid = [lo + pad, hi - pad].map(v => `<line x1="${pl}" y1="${Y(v).toFixed(1)}" x2="${W - pr}" y2="${Y(v).toFixed(1)}" stroke="#E2E8E1" stroke-dasharray="3 3"/><text x="${pl - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" class="rp-svg-lbl">${fmtNum(v, dec)}</text>`).join("");
+      const path = xy.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const dots = xy.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#fff" stroke="#3A5F46" stroke-width="2"/>`).join("");
+      const lbl = `<text x="${xy[0][0].toFixed(1)}" y="${H - 8}" text-anchor="start" class="rp-svg-lbl">${fmtDateShort(pts[0].date)}</text><text x="${xy[xy.length - 1][0].toFixed(1)}" y="${H - 8}" text-anchor="end" class="rp-svg-lbl">${fmtDateShort(pts[pts.length - 1].date)}</text>`;
+      return `<svg viewBox="0 0 ${W} ${H}" class="rp-svg" role="img" aria-label="${esc(opts.title || "")}">${grid}<path d="${path}" fill="none" stroke="#3A5F46" stroke-width="2.5" stroke-linejoin="round"/>${dots}${lbl}</svg>`;
+    }
+
+    // Relatório em HTML: usado na tela e no PDF
+    function reportHTML(r) {
+      const g = appData.goals;
+      const dv = reportVolDelta(r);
+      // good: "up" (subir é bom), "down" (descer é bom) ou null (neutro)
+      const delta = (v, dec, unit, good) => {
+        if (v == null || !isFinite(v)) return `<span class="rp-delta">—</span>`;
+        const r0 = Number(v.toFixed(dec));
+        const cls = r0 === 0 || !good ? "" : (good === "up") === (r0 > 0) ? "rp-good" : "rp-bad";
+        return `<span class="rp-delta ${cls}">${fmtSigned(v, dec, unit)}</span>`;
+      };
+      const weightGood = g.targetWeight && r.body && r.body.weight[1] != null ? (g.targetWeight < r.body.weight[1] ? "down" : "up") : null;
+      const b = r.body;
+      const kpi = (label, value, sub) => `<div class="rp-kpi"><div class="rp-kpi-label">${label}</div><div class="rp-kpi-value">${value}</div><div class="rp-kpi-sub">${sub}</div></div>`;
+      const kpis = [
+        kpi("Treinos", r.sessions.length, `${fmtNum(r.perWeek, 1)}/semana · meta ${g.weeklyWorkouts || "—"}`),
+        kpi("Volume", `${fmtNum(r.vol / 1000, 1)} t`, dv != null ? `${delta(dv, 0, "%", "up")} vs. período anterior` : "sem período anterior"),
+        kpi("Recordes", r.prs.length, "exercícios com novo 1RM"),
+        kpi("Peso", b ? `${fmtNum(b.weight[1], 1)} kg` : "—", b && !b.single ? `${delta(b.weight[1] - b.weight[0], 1, " kg", weightGood)} desde ${fmtDateShort(b.from)}` : b ? "uma avaliação no período" : "sem avaliações"),
+        kpi("Cintura", b && b.waist[1] != null ? `${fmtNum(b.waist[1], 1)} cm` : "—", b && !b.single && b.waist[0] != null && b.waist[1] != null ? `${delta(b.waist[1] - b.waist[0], 1, " cm", "down")} no período` : "—"),
+        kpi("% Gordura", b && b.bf[1] != null ? `${fmtNum(b.bf[1], 1)}%` : "—", b && !b.single && b.bf[0] != null && b.bf[1] != null ? `${delta(b.bf[1] - b.bf[0], 1, " p.p.", "down")} no período` : "estimativa")
+      ].join("");
+
+      const H = [];
+      H.push(`<header class="rp-head">
+        <div><div class="rp-brand">Xietaz Fit</div><div class="rp-title">Relatório de desempenho</div></div>
+        <div class="rp-meta"><strong>${fmtDate(r.start)} a ${fmtDate(r.end)}</strong><br>${r.days} dias · gerado em ${new Date().toLocaleDateString("pt-BR")}</div>
+      </header>`);
+      H.push(`<section class="rp-block"><div class="rp-kpis">${kpis}</div></section>`);
+
+      // Treinos
+      H.push(`<section class="rp-sec"><h2>Treinos</h2>`);
+      H.push(`<p class="rp-line">${plural(r.sessions.length, "sessão", "sessões")} · ${r.minutes} min no total${r.sessions.length ? ` (média ${Math.round(r.minutes / r.sessions.length)} min)` : ""} · ${fmtNum(r.vol)} kg de volume · ${r.sets} séries de trabalho${r.jj.total ? ` · jiu-jitsu: ${r.jj.total} (${r.jj.forte} forte, ${r.jj.normal} normal, ${r.jj.leve} leve)` : ""}</p>`);
+      if (r.sessions.length) {
+        H.push(`<div class="rp-block rp-chart"><div class="rp-chart-title">Volume por ${r.days > 90 ? "mês" : r.days <= 7 ? "dia" : "semana"} (kg)</div>${rpBarSVG(r.volSeries, { fmt: Math.max(...r.volSeries.map(x => x.value)) >= 10000 ? v => fmtNum(v / 1000, 1) + " t" : v => fmtNum(v), title: "Volume" })}</div>`);
+        const ms = Object.entries(r.muscles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+        const maxS = Math.max(1, ...ms.map(([, n]) => n));
+        if (ms.length) H.push(`<div class="rp-block"><table class="rp-table"><thead><tr><th>Grupo muscular</th><th class="num">Séries</th><th class="num">Por semana</th><th class="rp-bar-col"></th></tr></thead><tbody>${ms.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="num">${n}</td><td class="num">${fmtNum(n / (r.days / 7), 1)}</td><td class="rp-bar-col"><span class="rp-bar" style="width:${Math.round(n / maxS * 100)}%"></span></td></tr>`).join("")}</tbody></table></div>`);
+      } else H.push(`<p class="rp-empty">Nenhuma sessão no período.</p>`);
+      H.push(`</section>`);
+
+      // Recordes
+      H.push(`<section class="rp-sec"><h2>Recordes <small>1RM estimado</small></h2>`);
+      H.push(r.prs.length ? `<table class="rp-table"><thead><tr><th>Data</th><th>Exercício</th><th class="num">Série</th><th class="num">1RM</th><th class="num">Ganho no período</th></tr></thead><tbody>${r.prs.map(p => `<tr><td>${fmtDateShort(p.date)}</td><td>${esc(p.name)}${p.count > 1 ? ` <span class="rp-tag">${p.count}×</span>` : ""}</td><td class="num">${esc(p.txt)}</td><td class="num">${fmtNum(p.rm, 1)} kg</td><td class="num">${delta(p.gain, 1, " kg", "up")}</td></tr>`).join("")}</tbody></table><p class="rp-note">Uma linha por exercício, com o último recorde do período. Conta recorde quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%.</p>` : `<p class="rp-empty">Nenhum recorde no período (conta quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%).</p>`);
+      H.push(`</section>`);
+
+      // Corpo
+      H.push(`<section class="rp-sec"><h2>Corpo</h2>`);
+      if (b) {
+        const row = (l, i, dec, u, good, du = u) => {
+          const a = b[i][0], z = b[i][1];
+          if (a == null && z == null) return "";
+          return `<tr><td>${l}</td><td class="num">${a != null ? fmtNum(a, dec) + u : "—"}</td><td class="num">${z != null ? fmtNum(z, dec) + u : "—"}</td><td class="num">${a != null && z != null ? delta(z - a, dec, du, good) : "—"}</td></tr>`;
+        };
+        H.push(`<div class="rp-block"><table class="rp-table"><thead><tr><th>Medida</th><th class="num">${b.single ? "—" : fmtDate(b.from)}</th><th class="num">${fmtDate(b.to)}</th><th class="num">Variação</th></tr></thead><tbody>
+          ${row("Peso", "weight", 1, " kg", weightGood)}${row("Cintura", "waist", 1, " cm", "down")}${row("% Gordura", "bf", 1, "%", "down", " p.p.")}${row("Massa magra", "lean", 1, " kg", "up")}${row("Massa gorda", "fat", 1, " kg", "down")}
+        </tbody></table></div>`);
+        const wChart = rpLineSVG(r.bodySeries.map(m => ({ date: m.date, v: m.weight })), { dec: 1, title: "Peso", w: 340, h: 140 });
+        const cChart = rpLineSVG(r.bodySeries.map(m => ({ date: m.date, v: m.waist })), { dec: 1, title: "Cintura", w: 340, h: 140 });
+        if (wChart || cChart) H.push(`<div class="rp-charts2">${wChart ? `<div class="rp-block rp-chart"><div class="rp-chart-title">Peso (kg)</div>${wChart}</div>` : ""}${cChart ? `<div class="rp-block rp-chart"><div class="rp-chart-title">Cintura (cm)</div>${cChart}</div>` : ""}</div>`);
+        if (b.single) H.push(`<p class="rp-note">Só há uma avaliação até o fim do período. Registre outra para ver a variação.</p>`);
+      } else H.push(`<p class="rp-empty">Sem avaliações no período.</p>`);
+      H.push(`</section>`);
+
+      // Hábitos
+      H.push(`<section class="rp-sec rp-block"><h2>Hábitos</h2><table class="rp-table"><thead><tr><th>Hábito</th><th class="num">Meta</th><th class="num">Média</th><th class="num">Registrado</th><th class="num">Na meta</th></tr></thead><tbody>${Object.entries(r.habits).map(([k, h]) => {
+        const [n, u, dec] = HABIT_META[k];
+        return `<tr><td>${n}</td><td class="num">${h.goal ? (k === "calories" ? "até " : "") + fmtNum(h.goal, dec) + " " + u : "—"}</td><td class="num">${h.n ? fmtNum(h.avg, dec) + " " + u : "—"}</td><td class="num">${h.n} de ${r.days} dias</td><td class="num">${h.n ? `${h.hit} (${Math.round(h.hit / h.n * 100)}%)` : "—"}</td></tr>`;
+      }).join("")}</tbody></table><p class="rp-note">Média calculada só nos dias com registro. Calorias contam como "na meta" até 5% acima do alvo.</p></section>`);
+
+      // Sessões
+      if (r.sessions.length) H.push(`<section class="rp-sec"><h2>Sessões</h2><table class="rp-table"><thead><tr><th>Data</th><th>Treino</th><th class="num">Duração</th><th class="num">Volume</th></tr></thead><tbody>${r.sessions.map(h => `<tr><td>${fmtDateShort(h.date)}</td><td>${esc(h.workoutName)}</td><td class="num">${h.durationMin || 0} min</td><td class="num">${fmtNum(sessionVolume(h))} kg</td></tr>`).join("")}</tbody></table></section>`);
+
+      H.push(`<footer class="rp-foot">% de gordura (fórmula da Marinha americana ou valor informado) e 1RM (média de Epley e Brzycki, até 12 reps) são estimativas. Xietaz Fit.</footer>`);
+      return `<div class="rp">${H.join("")}</div>`;
+    }
+
     function openReportSheet() {
       renderChips("report-sheet-chips", REPORT_PERIODS, reportPeriod, "setReportPeriod");
-      document.getElementById("report-text").textContent = reportText(buildReport(Number(reportPeriod)));
+      document.getElementById("report-view").innerHTML = reportHTML(buildReport(Number(reportPeriod)));
       openSheet("sheet-report");
     }
     function copyReport() {
-      const txt = document.getElementById("report-text").textContent;
+      const txt = reportText(buildReport(Number(reportPeriod)));
       (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => showToast("Relatório copiado!")).catch(() => showToast("Não foi possível copiar. Use Baixar .txt.", "error"));
     }
     function downloadFile(name, content, type) {
@@ -4760,11 +4954,17 @@
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }
     function downloadReport() {
-      downloadFile(`musgo-fit-relatorio-${reportPeriod}d-${todayISO()}.txt`, document.getElementById("report-text").textContent, "text/plain;charset=utf-8");
+      downloadFile(`xietaz-fit-relatorio-${reportPeriod}d-${todayISO()}.txt`, reportText(buildReport(Number(reportPeriod))), "text/plain;charset=utf-8");
     }
     function printReport() {
-      document.getElementById("print-pre").textContent = document.getElementById("report-text").textContent;
-      window.print();
+      document.getElementById("print-area").innerHTML = reportHTML(buildReport(Number(reportPeriod)));
+      // O nome do PDF salvo vem do título da página
+      const oldTitle = document.title;
+      document.title = `xietaz-fit-relatorio-${reportPeriod}d-${todayISO()}`;
+      const restore = () => { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
+      window.addEventListener("afterprint", restore);
+      setTimeout(() => window.print(), 50);
+      setTimeout(restore, 60000);
     }
 
     /* ---------- Exportação CSV (abre no Excel / Google Planilhas) ---------- */
@@ -4796,7 +4996,7 @@
       }
       if (rows.length < 2) return showToast("Nada para exportar ainda.", "error");
       // BOM + ponto e vírgula: o Excel em português abre com acentos e colunas corretas
-      downloadFile(`musgo-fit-${kind}-${todayISO()}.csv`, "﻿" + rows.map(r => r.map(csvCell).join(";")).join("\n"), "text/csv;charset=utf-8");
+      downloadFile(`xietaz-fit-${kind}-${todayISO()}.csv`, "﻿" + rows.map(r => r.map(csvCell).join(";")).join("\n"), "text/csv;charset=utf-8");
       showToast("CSV exportado!");
     }
 
@@ -5153,7 +5353,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `musgo-fit-pro-backup-${todayISO()}.json`;
+      a.download = `xietaz-fit-backup-${todayISO()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();

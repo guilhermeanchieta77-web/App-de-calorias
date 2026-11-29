@@ -1,4 +1,4 @@
-# Musgo Fit Pro
+# Xietaz Fit
 
 App pessoal de treinos, composição corporal e hábitos. É um único arquivo HTML, sem servidor e sem bibliotecas externas, e funciona offline.
 
@@ -49,4 +49,4 @@ Faça backups periódicos. O app avisa quando o último backup tem mais de 14 di
 
 ## Atualizar o app
 
-Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v4"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.
+Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v9"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.
