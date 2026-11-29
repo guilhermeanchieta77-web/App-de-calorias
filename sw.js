@@ -1,7 +1,7 @@
 /* Service worker do Musgo Fit Pro.
    Guarda o app no aparelho para abrir sem internet.
    Ao publicar uma nova versão, aumente o número em CACHE. */
-const CACHE = "musgo-fit-v4";
+const CACHE = "musgo-fit-v5";
 const ASSETS = [
   "./",
   "./index.html",

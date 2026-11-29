@@ -1055,8 +1055,12 @@
             <h2 class="card-title" style="font-size:19px;">Minhas Fichas</h2>
             <p class="card-sub">Sobrecarga progressiva automática em cada exercício</p>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="openWorkoutSheet()">+ Nova Ficha</button>
+          <div class="row" style="gap:6px;">
+            <button class="btn btn-outline btn-sm" onclick="openSheet('sheet-presets')">Modelos prontos</button>
+            <button class="btn btn-primary btn-sm" onclick="openWorkoutSheet()">+ Nova Ficha</button>
+          </div>
         </div>
+        <div id="plan-card" class="card stack hidden"></div>
         <div id="workouts-grid" class="stack grid-2-md"></div>
       </div>
 
@@ -1636,6 +1640,21 @@
       <div id="celebration-body" class="sheet-body stack"></div>
       <div class="sheet-footer">
         <button class="btn btn-primary btn-block" onclick="closeSheet('sheet-celebration')">Excelente!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. Modelos de treino prontos -->
+  <div id="sheet-presets" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title">Modelos prontos</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-presets')">✕</button>
+      </div>
+      <div class="sheet-body stack" id="presets-list"></div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-presets')">Fechar</button>
       </div>
     </div>
   </div>
@@ -2546,12 +2565,15 @@
     /* =========================================================================
        7. ABA HOJE (DASHBOARD, ANEL SVG, PRONTIDÃO & HÁBITOS)
        ========================================================================= */
+    // Sugere a próxima ficha da rotação (fichas marcadas como opcionais, ex.: cardio, ficam de fora)
     function getSuggestedWorkout() {
-      if (!appData.workouts.length) return null;
-      const last = [...appData.workoutHistory].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (!last) return appData.workouts[0];
-      const idx = appData.workouts.findIndex(w => w.id === last.workoutId);
-      return appData.workouts[(idx + 1) % appData.workouts.length] || appData.workouts[0];
+      const rot = appData.workouts.filter(w => !w.optional);
+      const list = rot.length ? rot : appData.workouts;
+      if (!list.length) return null;
+      const last = [...appData.workoutHistory].sort((a, b) => b.date.localeCompare(a.date)).find(h => list.some(w => w.id === h.workoutId));
+      if (!last) return list[0];
+      const idx = list.findIndex(w => w.id === last.workoutId);
+      return list[(idx + 1) % list.length] || list[0];
     }
 
     function startSuggestedWorkout() {
@@ -2587,6 +2609,9 @@
       document.getElementById("hero-readiness-text").textContent = `${fv.avgRir !== null ? `RIR médio: ${fv.avgRir.toFixed(1)} • ` : ""}${fv.advice}`;
       renderBackupAlert();
 
+      const pst = planStatus();
+      if (pst && !pst.done) document.getElementById("hero-greeting").textContent = `Semana ${pst.week} • ${pst.phase ? pst.phase.title.replace(/^.*• /, "") : "Plano"}`;
+      else document.getElementById("hero-greeting").textContent = "Pronto para evoluir";
       const nextW = getSuggestedWorkout();
       document.getElementById("btn-start-next-workout").textContent = nextW ? `▶ Iniciar ${nextW.name}` : "Criar Primeira Ficha";
 
@@ -2785,6 +2810,8 @@
 
       listView.classList.remove("hidden");
       activeView.classList.add("hidden");
+      renderPlanCard();
+      renderPresetsList();
 
       const grid = document.getElementById("workouts-grid");
       if (!appData.workouts.length) {
@@ -2862,6 +2889,8 @@
           <input type="text" inputmode="numeric" class="input wf-ex-sets" placeholder="Séries" value="${ex.sets || 3}" />
           <input type="text" inputmode="decimal" class="input wf-ex-weight" placeholder="Kg" value="${ex.weight ?? 20}" />
           <input type="text" inputmode="numeric" class="input wf-ex-rest" placeholder="Desc(s)" value="${ex.rest || 90}" />
+          <input type="hidden" class="wf-ex-cue" value="${esc(ex.cue || "")}" />
+          <input type="hidden" class="wf-ex-unit" value="${esc(ex.unit || "")}" />
         </div>
       `;
       list.appendChild(div);
@@ -2880,13 +2909,16 @@
         compound: r.querySelector(".wf-ex-comp").value === "true",
         sets: Math.max(1, parseDecimal(r.querySelector(".wf-ex-sets").value) || 3),
         weight: Math.max(0, parseDecimal(r.querySelector(".wf-ex-weight").value) || 0),
-        rest: Math.max(15, parseDecimal(r.querySelector(".wf-ex-rest").value) || 90)
+        rest: Math.max(15, parseDecimal(r.querySelector(".wf-ex-rest").value) || 90),
+        cue: r.querySelector(".wf-ex-cue")?.value || "",
+        unit: r.querySelector(".wf-ex-unit")?.value || ""
       })).filter(e => e.name);
 
       if (!exercises.length) return showToast("Adicione pelo menos 1 exercício.", "error");
 
       const idx = appData.workouts.findIndex(x => x.id === id);
-      const obj = { id, name, description: desc, exercises };
+      const old = appData.workouts.find(x => x.id === id);
+      const obj = { id, name, description: desc, exercises, ...(old && old.optional ? { optional: true } : {}) };
       if (idx >= 0) appData.workouts[idx] = obj;
       else appData.workouts.push(obj);
 
@@ -2933,6 +2965,8 @@
             repRange: ex.repRange,
             compound: ex.compound,
             rest: ex.rest || 90,
+            cue: ex.cue || "",
+            unit: ex.unit || "",
             note: "",
             sets: Array.from({ length: ex.sets || 3 }, () => ({
               type: "N",
@@ -2986,7 +3020,8 @@
             <div class="row-between wrap">
               <div>
                 <h3 class="card-title">${esc(ex.name)}</h3>
-                <p class="card-sub">${esc(ex.muscle)} • Alvo ${esc(ex.repRange)} reps • Desc. ${ex.rest}s</p>
+                <p class="card-sub">${esc(ex.muscle)} • Alvo ${esc(ex.repRange)} ${ex.unit === "seg" ? "seg" : ex.unit === "min" ? "min" : "reps"} • Desc. ${ex.rest}s</p>
+                ${ex.cue ? `<p class="info-note" style="margin:4px 0 0;">💡 ${esc(ex.cue)}</p>` : ""}
               </div>
               <div class="row" style="gap:6px;">
                 <button class="btn btn-outline btn-xs" onclick="openPlateCalculator(${firstW})" title="Calcular Anilhas">🏋️ Anilhas</button>
@@ -4437,6 +4472,186 @@
       else if (storagePersisted === false) txt += "O navegador pode apagar dados se faltar espaço. Instale o app na tela inicial e faça backups. ";
       txt += appData.lastBackupAt ? `Último backup: ${new Date(appData.lastBackupAt).toLocaleDateString("pt-BR")}.` : "Nenhum backup feito ainda.";
       el.textContent = txt;
+    }
+
+    /* =========================================================================
+       MODELOS PRONTOS & PLANO PERIODIZADO
+       ========================================================================= */
+    // Cargas iniciais calculadas a partir das referências informadas (8–12 reps com 1–2 reps sobrando).
+    // Halteres: carga POR HALTER. Supino/Stiff/Smith com barra: carga TOTAL (barra incluída).
+    const PRESETS = [
+      {
+        id: "jj_cut_3x",
+        name: "Jiu-jitsu • Perda de gordura (3x/semana)",
+        summary: "3 treinos de 50–60 min (superior, inferior e corpo inteiro) + 1 sessão opcional de cardio e lombar. Pensado para quem treina jiu-jitsu 2x/semana e tem lombar sensível: pouca carga axial, muito trabalho de pegada, costas, quadril e core anti-rotação.",
+        goals: {
+          weeklyWorkouts: 3, targetWeight: 92, targetBodyFat: null, sex: "male", height: 186, age: 27,
+          activityFactor: 1.55, calories: 2600, protein: 190, water: 3.5, sleep: 8
+        },
+        workouts: [
+          {
+            id: "jj_a", name: "A — Superior (terça)", description: "Empurrar e puxar, ombros e pegada • ~55 min",
+            exercises: [
+              { name: "Supino Reto Barra", muscle: "Peito", repRange: "6-8", compound: true, sets: 4, weight: 85, rest: 150, cue: "Carga total com a barra (20 kg + 32,5 por lado). Escápulas presas no banco, pés firmes, sem arquear demais a lombar." },
+              { name: "Puxada Frontal Aberta", muscle: "Costas", repRange: "8-10", compound: true, sets: 4, weight: 65, rest: 120, cue: "Peito alto, puxe com os cotovelos até a barra passar o queixo. Sem jogar o tronco para trás." },
+              { name: "Remada Máquina Apoio no Peito", muscle: "Costas", repRange: "10-12", compound: true, sets: 3, weight: 60, rest: 90, cue: "Peito apoiado tira a carga da lombar. Segure 1 s com as escápulas juntas." },
+              { name: "Desenvolvimento Halteres Sentado", muscle: "Ombros", repRange: "8-12", compound: true, sets: 3, weight: 12, rest: 90, cue: "Por halter. Banco com encosto quase vertical, abdômen contraído, sem arquear a lombar." },
+              { name: "Elevação Lateral Halteres", muscle: "Ombros", repRange: "12-15", compound: false, sets: 2, weight: 8, rest: 60, cue: "Por halter. Suba até a linha do ombro, desça em 2–3 s." },
+              { name: "Rosca Martelo", muscle: "Bíceps", repRange: "10-12", compound: false, sets: 2, weight: 14, rest: 60, cue: "Por halter. Fortalece antebraço e pegada de gola." },
+              { name: "Tríceps Corda", muscle: "Tríceps", repRange: "10-12", compound: false, sets: 2, weight: 25, rest: 60, cue: "Pode fazer em bi-set com a rosca martelo para economizar tempo." },
+              { name: "Suspensão na Barra Fixa", muscle: "Outros", repRange: "30-45", unit: "seg", compound: false, sets: 3, weight: 0, rest: 60, cue: "Pegada para o kimono. Em 'reps' registre os segundos. Quando passar de 45 s, segure uma toalha ou anilha." }
+            ]
+          },
+          {
+            id: "jj_b", name: "B — Inferior & Core (quinta)", description: "Pernas sem carga na coluna, posterior e core • ~55 min",
+            exercises: [
+              { name: "Leg Press 45°", muscle: "Pernas", repRange: "8-12", compound: true, sets: 4, weight: 160, rest: 120, cue: "Desça só até antes do quadril descolar do banco. Se a lombar arredondar, reduza a amplitude." },
+              { name: "Agachamento Búlgaro Halteres", muscle: "Pernas", repRange: "8-10", compound: true, sets: 3, weight: 14, rest: 90, cue: "Por halter, reps por perna. Tronco levemente inclinado, joelho alinhado ao pé. Ótimo para base e explosão no tatame." },
+              { name: "Stiff com Barra", muscle: "Pernas", repRange: "8-10", compound: true, sets: 3, weight: 55, rest: 120, cue: "Deixe 3 reps sobrando. Quadril para trás, coluna neutra, barra colada nas pernas. Dor na lombar: troque por elevação pélvica." },
+              { name: "Mesa Flexora", muscle: "Pernas", repRange: "10-12", compound: false, sets: 3, weight: 40, rest: 60, cue: "Quadril colado no banco, desça em 3 s." },
+              { name: "Panturrilha no Leg Press", muscle: "Pernas", repRange: "12-15", compound: false, sets: 3, weight: 120, rest: 60, cue: "Pausa de 1 s embaixo e em cima." },
+              { name: "Pallof Press na Polia", muscle: "Core", repRange: "10-12", compound: false, sets: 3, weight: 15, rest: 45, cue: "Reps por lado. Core anti-rotação: protege a lombar e ajuda na guarda e na passagem." },
+              { name: "Prancha Lateral", muscle: "Core", repRange: "30-45", unit: "seg", compound: false, sets: 2, weight: 0, rest: 45, cue: "Segundos por lado. Corpo em linha reta." }
+            ]
+          },
+          {
+            id: "jj_c", name: "C — Corpo Inteiro (sábado)", description: "Força geral, quadril e pegada • ~55 min",
+            exercises: [
+              { name: "Agachamento no Smith", muscle: "Pernas", repRange: "6-8", compound: true, sets: 3, weight: 80, rest: 150, cue: "Carga total. Pés um pouco à frente da barra, coluna neutra. Lombar travada no dia: troque por leg press." },
+              { name: "Supino Inclinado Halteres", muscle: "Peito", repRange: "8-10", compound: true, sets: 3, weight: 28, rest: 90, cue: "Por halter. Inclinação de 30°. Ajuste a carga no primeiro treino." },
+              { name: "Remada Unilateral Halter", muscle: "Costas", repRange: "8-12", compound: true, sets: 3, weight: 30, rest: 75, cue: "Reps por lado. Mão e joelho no banco protegem a lombar." },
+              { name: "Elevação Pélvica", muscle: "Pernas", repRange: "8-12", compound: true, sets: 3, weight: 80, rest: 90, cue: "Barra ou máquina. Queixo para baixo, costelas fechadas, contraia o glúteo 1 s em cima. Não hiperestenda a lombar." },
+              { name: "Puxada Pegada Neutra", muscle: "Costas", repRange: "10-12", compound: true, sets: 3, weight: 60, rest: 75, cue: "Pegada fechada (triângulo). Lembra a puxada de gola." },
+              { name: "Face Pull", muscle: "Ombros", repRange: "12-15", compound: false, sets: 2, weight: 20, rest: 60, cue: "Corda na altura dos olhos, puxe abrindo as mãos. Saúde do ombro para quem rola." },
+              { name: "Caminhada do Fazendeiro", muscle: "Outros", repRange: "30-40", unit: "seg", compound: false, sets: 3, weight: 28, rest: 75, cue: "Por halter. Em 'reps' registre os segundos. Ombros para trás, passos curtos, abdômen firme." },
+              { name: "Dead Bug", muscle: "Core", repRange: "10-12", compound: false, sets: 2, weight: 0, rest: 45, cue: "Reps por lado. Lombar encostada no chão o tempo todo." }
+            ]
+          },
+          {
+            id: "jj_d", name: "D — Cardio & Lombar (opcional)", description: "Sexta ou dia livre • ~45 min • fora da rotação", optional: true,
+            exercises: [
+              { name: "Curl-up de McGill", muscle: "Core", repRange: "8-10", compound: false, sets: 3, weight: 0, rest: 30, cue: "Uma perna dobrada, mãos sob a lombar. Levante só a cabeça e os ombros e segure 8–10 s." },
+              { name: "Bird Dog", muscle: "Core", repRange: "8-10", compound: false, sets: 3, weight: 0, rest: 30, cue: "Reps por lado, segure 8 s cada. Quadril parado." },
+              { name: "Prancha Lateral", muscle: "Core", repRange: "20-30", unit: "seg", compound: false, sets: 2, weight: 0, rest: 30, cue: "Segundos por lado." },
+              { name: "Esteira Inclinada", muscle: "Outros", repRange: "30-40", unit: "min", compound: false, sets: 1, weight: 0, rest: 15, cue: "Em 'reps' registre os minutos. Inclinação de 8–12%, 5–5,5 km/h, sem segurar no corrimão. Ritmo em que dá para falar frases (zona 2)." }
+            ]
+          }
+        ],
+        plan: {
+          name: "Perda de gordura • 12 semanas",
+          weeks: 12,
+          phases: [
+            { from: 1, to: 3, title: "Fase 1 • Base", detail: "Use as cargas iniciais e deixe 2–3 reps sobrando (RIR 2–3). Foque em técnica e ritmo de 2–3 s na descida. Cardio: 2x 25–30 min de esteira inclinada + 7–8 mil passos/dia." },
+            { from: 4, to: 4, title: "Semana 4 • Deload", detail: "Mesmas cargas com metade das séries (arredonde para cima), RIR 4. Mantenha o jiu-jitsu mais técnico. Cardio igual." },
+            { from: 5, to: 7, title: "Fase 2 • Progressão", detail: "RIR 1–2. Siga as sugestões do app: ao atingir o topo da faixa em todas as séries, suba a carga. Cardio: 2x 30–35 min + 8–9 mil passos/dia." },
+            { from: 8, to: 8, title: "Semana 8 • Deload + avaliação", detail: "Metade das séries, RIR 4. Faça avaliação corporal e fotos no mesmo horário, em jejum." },
+            { from: 9, to: 11, title: "Fase 3 • Intensificação", detail: "Compostos com RIR 1. Isolados: última série até perto da falha. Cardio: 3x 30–40 min ou 2x + 10 mil passos/dia." },
+            { from: 12, to: 12, title: "Semana 12 • Deload + reavaliação", detail: "Metade das séries. Reavalie peso, cintura e fotos. Se ainda não chegou a 92 kg, reinicie o plano com as novas cargas (as sugestões do app já partem do histórico)." }
+          ],
+          schedule: [
+            ["Seg", "Jiu-jitsu"], ["Ter", "Treino A"], ["Qua", "Jiu-jitsu"], ["Qui", "Treino B"],
+            ["Sex", "D opcional"], ["Sáb", "Treino C"], ["Dom", "Descanso"]
+          ],
+          rules: [
+            "Dieta: ~2.600 kcal/dia e ~190 g de proteína (cerca de 2 g por kg do peso alvo). Ritmo esperado: 0,5–0,9 kg por semana; 100 → 92 kg em cerca de 10–16 semanas.",
+            "Ajuste pela balança: pese-se 3–4 manhãs por semana e olhe a tendência no app. Perda abaixo de 0,4 kg/sem por 2 semanas: tire 150–200 kcal ou some 2 mil passos/dia. Acima de 1 kg/sem: acrescente 150–200 kcal.",
+            "Jiu-jitsu e musculação no mesmo dia: se der, separe por 6 h ou mais. Se fizer em sequência, faça o tatame primeiro e tire 1 série de cada exercício da ficha.",
+            "Lombar: antes dos treinos B e C, faça 1 série de curl-up, bird dog e prancha lateral (5 min). Em dia de lombar travada, troque Stiff e Agachamento no Smith por Mesa Flexora, Elevação Pélvica e Leg Press com amplitude curta. Dor que irradia para a perna, formigamento ou travamentos frequentes: procure um médico ou fisioterapeuta.",
+            "Faltou um treino? Siga a rotação (o app sugere a próxima ficha). Não acumule dois treinos de pernas antes do tatame.",
+            "Aquecimento: 5 min de esteira + 1–2 séries leves do primeiro exercício (marque como W no app, elas não contam no volume)."
+          ]
+        }
+      }
+    ];
+
+    function renderPresetsList() {
+      const el = document.getElementById("presets-list");
+      if (!el) return;
+      el.innerHTML = PRESETS.map(p => `
+        <div class="overload-box stack" style="gap:8px;">
+          <strong style="font-size:14px;">${esc(p.name)}</strong>
+          <div style="font-size:12.5px; color:var(--text-soft);">${esc(p.summary)}</div>
+          <div class="row wrap" style="gap:6px;">${p.workouts.map(w => `<span class="badge badge-musgo">${esc(w.name)}</span>`).join("")}</div>
+          <div class="info-note">Também define as metas: peso alvo ${p.goals.targetWeight} kg, ${fmtNum(p.goals.calories)} kcal, ${p.goals.protein} g de proteína, ${fmtNum(p.goals.water, 1)} L de água, ${p.goals.sleep} h de sono e ${p.goals.weeklyWorkouts} treinos/semana. Seu histórico, medidas e fotos são mantidos.</div>
+          <button class="btn btn-primary btn-sm" onclick="confirmLoadPreset('${p.id}')">Carregar este plano</button>
+        </div>
+      `).join("");
+    }
+
+    function confirmLoadPreset(id) {
+      const p = PRESETS.find(x => x.id === id);
+      if (!p) return;
+      const hasW = appData.workouts.length > 0;
+      openConfirm("Carregar plano?", `${hasW ? "Suas fichas atuais serão substituídas pelas fichas do plano. " : ""}As metas serão atualizadas e o plano começa nesta semana. Histórico, medidas e fotos são mantidos.`, () => {
+        appData.workouts = JSON.parse(JSON.stringify(p.workouts));
+        appData.goals = { ...appData.goals, ...p.goals };
+        appData.plan = { ...JSON.parse(JSON.stringify(p.plan)), presetId: p.id, startDate: weekStartISO(todayISO()) };
+        saveData();
+        closeSheet("sheet-presets");
+        renderWorkoutsTab();
+        showToast("Plano carregado! Comece pelo Treino A.");
+      });
+    }
+
+    function planStatus() {
+      const pl = appData.plan;
+      if (!pl || !pl.startDate) return null;
+      const week = Math.floor(daysBetween(pl.startDate, todayISO()) / 7) + 1;
+      const phase = (pl.phases || []).find(ph => week >= ph.from && week <= ph.to) || null;
+      return { pl, week, phase, done: week > (pl.weeks || 12) };
+    }
+
+    function renderPlanCard() {
+      const el = document.getElementById("plan-card");
+      if (!el) return;
+      const st = planStatus();
+      if (!st) { el.classList.add("hidden"); return; }
+      const { pl, week, phase, done } = st;
+      const todayIdx = (new Date().getDay() + 6) % 7;
+      const pct = Math.min(100, Math.round((Math.min(week, pl.weeks) / pl.weeks) * 100));
+      el.classList.remove("hidden");
+      el.innerHTML = `
+        <div class="row-between wrap">
+          <div>
+            <h3 class="card-title">${esc(pl.name)}</h3>
+            <p class="card-sub">${done ? "Plano concluído — reavalie e reinicie" : `Semana ${week} de ${pl.weeks}`}${phase ? ` • ${esc(phase.title)}` : ""}</p>
+          </div>
+          <span class="badge ${phase && /Deload/.test(phase.title) ? "badge-amber" : "badge-musgo"}">${done ? "Fim" : phase && /Deload/.test(phase.title) ? "Deload" : "Em andamento"}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+        ${phase && !done ? `<div style="font-size:13px; color:var(--text-soft);">${esc(phase.detail)}</div>` : ""}
+        <div class="row wrap" style="gap:6px;">
+          ${(pl.schedule || []).map(([d, t], i) => `<span class="badge ${i === todayIdx ? "badge-success" : "badge-muted"}">${d}: ${esc(t)}</span>`).join("")}
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-head" type="button" onclick="this.parentElement.classList.toggle('open')"><strong style="font-size:13px;">Fases, dieta e regras</strong><span>▾</span></button>
+          <div class="accordion-body">
+            <div class="stack" style="gap:8px; padding-top:10px; font-size:12.5px;">
+              ${(pl.phases || []).map(ph => `<div><strong>Sem. ${ph.from}${ph.to !== ph.from ? "–" + ph.to : ""} • ${esc(ph.title)}</strong><div class="info-note">${esc(ph.detail)}</div></div>`).join("")}
+              ${(pl.rules || []).map(r => `<div class="info-note">• ${esc(r)}</div>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div class="row wrap" style="gap:6px;">
+          <button class="btn btn-outline btn-xs" onclick="confirmRestartPlan()">Reiniciar na semana 1</button>
+          <button class="btn btn-outline btn-xs" onclick="confirmRemovePlan()">Remover plano</button>
+        </div>
+      `;
+    }
+
+    function confirmRestartPlan() {
+      openConfirm("Reiniciar plano?", "A contagem volta para a semana 1 a partir desta semana. Fichas e histórico não mudam.", () => {
+        appData.plan.startDate = weekStartISO(todayISO());
+        saveData();
+        renderPlanCard();
+      });
+    }
+    function confirmRemovePlan() {
+      openConfirm("Remover plano?", "O acompanhamento de semanas e fases some. As fichas continuam.", () => {
+        delete appData.plan;
+        saveData();
+        renderPlanCard();
+      });
     }
 
     /* Backup & Restauração */
