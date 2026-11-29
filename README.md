@@ -21,6 +21,17 @@ App pessoal de treinos, composição corporal e hábitos. É um único arquivo H
 - Android (Chrome): abra o endereço > menu ⋮ > "Instalar app".
 - iPhone (Safari): abra o endereço > Compartilhar > "Adicionar à Tela de Início".
 
+## Análise de treino
+
+- Progressão: sugere +1 rep até o topo da faixa e então sobe a carga; reduz ~7% se o exercício estiver em queda.
+- Esforço: cada série registra RIR, ou RPE (10 − RIR) se escolhido em Análises > Volume por grupo > Ajustar.
+- Volume por grupo: séries dos últimos 7 dias frente a MEV, MAV e MRV ajustáveis. Compostos somam meia série no músculo auxiliar.
+- Recuperação por grupo: estimada por séries, RIR e horas desde cada estímulo (inclui jiu-jitsu). Mostra as fichas mais aptas.
+- Tendências: classifica cada exercício como evoluindo, oscilação normal, estagnado ou em queda, com orientação.
+- Autorregulação: dicas na sessão (grupo fatigado, acima do MRV, abaixo do MEV, platô).
+- Mesociclos: Treinos > Modelos prontos > Criar mesociclo. RIR alvo e séries extras por etapa, deload, resultados por etapa e histórico de planos.
+- Relatório: inclui força por exercício com tendência, zona de volume por grupo e resultados das etapas do plano.
+
 ## Onde ficam os dados
 
 Os dados NÃO vão para o GitHub. Ficam apenas no navegador do aparelho (localStorage e IndexedDB). Cada aparelho tem os próprios dados.
@@ -49,4 +60,4 @@ Faça backups periódicos. O app avisa quando o último backup tem mais de 14 di
 
 ## Atualizar o app
 
-Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v9"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.
+Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v10"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.

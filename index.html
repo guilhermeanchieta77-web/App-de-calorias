@@ -915,6 +915,16 @@
       font-weight: 700;
     }
 
+    .lm-track { position: relative; height: 12px; border-radius: 6px; background: var(--surface-alt); overflow: hidden; }
+    .lm-zone { position: absolute; top: 0; bottom: 0; background: var(--success-soft); }
+    .lm-fill { position: absolute; left: 0; top: 3px; height: 6px; border-radius: 3px; }
+    .lm-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--border-strong); }
+    .lm-mark.lm-mrv { background: var(--danger); opacity: .6; }
+    .hint-line { font-size: 11.5px; padding: 6px 8px; border-radius: 8px; line-height: 1.4; }
+    .hint-amber { background: var(--amber-soft); color: var(--text); }
+    .hint-danger { background: var(--danger-soft); color: var(--text); }
+    .hint-musgo { background: var(--primary-soft); color: var(--text); }
+
     /* Relatório (prévia na tela e PDF): sempre em "papel" claro */
     .rp { background: #fff; color: #16221B; font-size: 12.5px; line-height: 1.45; border: 1px solid var(--border); border-radius: 14px; padding: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 3px solid #1F3A2A; margin-bottom: 14px; }
@@ -1308,14 +1318,37 @@
       <div class="card stack">
         <div class="row-between wrap">
           <div>
-            <h3 class="card-title">Volume Muscular (7 dias) &amp; Fadiga</h3>
-            <p class="card-sub">Séries válidas frente à zona de referência (10–20 séries)</p>
+            <h3 class="card-title">Volume por Grupo (7 dias) &amp; Fadiga</h3>
+            <p class="card-sub">Séries de trabalho frente a MEV, MAV e MRV. Compostos somam meia série no músculo auxiliar.</p>
           </div>
-          <span class="badge badge-musgo" id="analysis-fatigue-badge">Normal</span>
+          <div class="row" style="gap:6px;">
+            <span class="badge badge-musgo" id="analysis-fatigue-badge">Normal</span>
+            <button class="btn btn-outline btn-xs" onclick="openLandmarksSheet()">Ajustar</button>
+          </div>
         </div>
         <div id="muscle-volume-bars" class="stack" style="gap:10px;"></div>
         <div id="fatigue-recommendation-box" class="overload-box"></div>
         <p class="info-note">Carga aguda:crônica = volume dos últimos 7 dias ÷ média semanal das 4 semanas anteriores. Acima de 1,3 indica aumento brusco; acima de 1,5, risco maior de fadiga.</p>
+      </div>
+
+      <!-- Recuperação por grupo -->
+      <div class="card stack">
+        <div>
+          <h3 class="card-title">Recuperação por Grupo</h3>
+          <p class="card-sub">Estimativa pelo volume, esforço (RIR) e horas desde cada estímulo, incluindo o jiu-jitsu</p>
+        </div>
+        <div id="recovery-panel" class="stack" style="gap:8px;"></div>
+        <p class="info-note">Recuperado ≥ 85% • Parcial 60–84% • Fatigado &lt; 60%. É uma estimativa: dor, sono ruim e estresse pedem mais descanso.</p>
+      </div>
+
+      <!-- Tendências e estagnação -->
+      <div class="card stack">
+        <div>
+          <h3 class="card-title">Tendências &amp; Estagnação</h3>
+          <p class="card-sub">1RM estimado por exercício. Separa platô real de oscilação normal.</p>
+        </div>
+        <div id="trends-panel" class="stack" style="gap:8px;"></div>
+        <p class="info-note">Estagnado = sem recorde (≥ 1%) há 4+ sessões e 3+ semanas, sem tendência de alta. Em queda = média das 3 últimas sessões 3% abaixo das 3 anteriores ou tendência de −1%/semana.</p>
       </div>
 
       <!-- Histórico de Treinos em Acordeão -->
@@ -1728,9 +1761,77 @@
         <h3 class="card-title">Modelos prontos</h3>
         <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-presets')">✕</button>
       </div>
-      <div class="sheet-body stack" id="presets-list"></div>
+      <div class="sheet-body stack">
+        <div class="overload-box">
+          <strong style="font-size:13px;">Mesociclo personalizado</strong>
+          <div class="info-note">Use suas fichas atuais em um bloco com RIR alvo, séries extras por etapa e deload.</div>
+          <button class="btn btn-primary btn-sm" onclick="openMesoSheet()">Criar mesociclo</button>
+        </div>
+        <div class="stack" id="presets-list"></div>
+      </div>
       <div class="sheet-footer">
         <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-presets')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configuração MEV/MAV/MRV -->
+  <div id="sheet-landmarks" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title">Volume e esforço</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-landmarks')">✕</button>
+      </div>
+      <div class="sheet-body stack">
+        <div class="field"><label>Registrar esforço como</label>
+          <select id="lm-scale" class="select">
+            <option value="rir">RIR (reps sobrando)</option>
+            <option value="rpe">RPE (10 = falha)</option>
+          </select>
+        </div>
+        <div><strong style="font-size:13px;">Séries por semana por grupo</strong>
+          <p class="info-note" style="margin:2px 0 0;">MEV: mínimo que ainda gera resultado. MAV: faixa de melhor resposta. MRV: máximo que você recupera. Comece pelos valores padrão e ajuste: se um grupo não evolui dentro do MAV, suba; se acumula fadiga, desça o MRV.</p>
+        </div>
+        <div id="lm-grid" style="overflow-x:auto;"></div>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="resetLandmarks()">Padrão</button>
+        <button class="btn btn-primary btn-sm" onclick="saveLandmarks()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Criar mesociclo -->
+  <div id="sheet-meso" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title">Criar mesociclo</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-meso')">✕</button>
+      </div>
+      <div class="sheet-body stack">
+        <div class="field"><label>Nome</label><input type="text" id="meso-name" class="input" onchange="regenMeso()" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Etapas de acumulação</label>
+            <select id="meso-weeks" class="select" onchange="regenMeso()"><option>3</option><option>4</option><option>5</option><option>6</option></select>
+          </div>
+          <div class="field"><label>Cada etapa é</label>
+            <select id="meso-mode" class="select" onchange="regenMeso()"><option value="cycles">Um ciclo de fichas</option><option value="weeks">Uma semana</option></select>
+          </div>
+        </div>
+        <div class="grid-3" style="gap:8px;">
+          <div class="field"><label>RIR inicial</label><select id="meso-rirStart" class="select" onchange="regenMeso()"><option>4</option><option>3</option><option>2</option></select></div>
+          <div class="field"><label>RIR final</label><select id="meso-rirEnd" class="select" onchange="regenMeso()"><option>2</option><option>1</option><option>0</option></select></div>
+          <div class="field"><label>Séries extras até</label><select id="meso-maxSets" class="select" onchange="regenMeso()"><option>0</option><option>1</option><option>2</option></select></div>
+        </div>
+        <label class="row" style="font-size:13px; font-weight:700; gap:8px;"><input type="checkbox" id="meso-deload" onchange="regenMeso()" /> Deload na última etapa</label>
+        <div id="meso-phases" style="overflow-x:auto;"></div>
+        <p class="info-note">O esforço sobe ao longo do bloco (RIR cai) e as séries extras entram aos poucos. Ajuste cada etapa na tabela. Fichas e histórico não mudam; o plano atual vai para o histórico com os resultados.</p>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-meso')">Cancelar</button>
+        <button class="btn btn-primary btn-sm" onclick="saveMeso()">Começar hoje</button>
       </div>
     </div>
   </div>
@@ -2130,7 +2231,7 @@
       const base = getEmptyData();
       const d = { ...base, ...(parsed || {}) };
       d.goals = { ...base.goals, ...((parsed && parsed.goals) || {}) };
-      ["workouts", "workoutHistory", "measurements"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+      ["workouts", "workoutHistory", "measurements", "planHistory"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
       if (!d.habitsByDate || typeof d.habitsByDate !== "object") d.habitsByDate = {};
       ["deleted", "modified"].forEach(k => { if (!d[k] || typeof d[k] !== "object" || Array.isArray(d[k])) d[k] = {}; });
       // Jiu-jitsu: { "AAAA-MM-DD": "leve" | "normal" | "forte" } (converte a lista antiga de datas)
@@ -2606,6 +2707,15 @@
           summary: `${wTxt(lw)}${target} ${u}`, reason: `Última sessão: ${work.map(st => st.reps).join(", ")} ${u}. Busque ${target} ${u} em todas as séries.` };
       }
 
+      const trend = exerciseTrend(ex.name);
+      if (trend.status === "queda") {
+        const nw = roundToStep(lw * 0.93, step) || lw;
+        return { badge: "Reduzir (queda)", tone: "badge-danger", weight: nw, reps: range.min,
+          summary: `${fmtKg(nw)} × ${rangeTxt}`,
+          reason: `O 1RM estimado caiu nas últimas sessões${trend.drop != null ? ` (${fmtSigned(trend.drop, 1, "%")})` : ""}. Tire ~7% da carga, use RIR 2–3 e reconstrua. Confira sono e alimentação.` };
+      }
+      const ph = currentPhase();
+      const rirNote = ph && ph.rir != null && !phaseIsDeload(ph) ? ` RIR alvo desta etapa: ${ph.rir}.` : "";
       if (minRir === 0 && minR < range.min) {
         const nw = roundToStep(lw * 0.95, step) || lw;
         return { badge: "Reduzir e consolidar", tone: "badge-amber", weight: nw, reps: range.min,
@@ -2616,7 +2726,7 @@
         const nw = lw + step;
         return { badge: `Subir +${fmtNum(step, step % 1 ? 2 : 0)} kg`, tone: "badge-success", weight: nw, reps: range.min,
           summary: `${fmtKg(nw)} × ${rangeTxt}`,
-          reason: `Todas as séries chegaram a ${range.max} reps com ${fmtKg(lw)} (RIR mínimo ${minRir}). Suba a carga e volte para ${range.min} reps.` };
+          reason: `Todas as séries chegaram a ${range.max} reps com ${fmtKg(lw)} (RIR mínimo ${minRir}). Suba a carga e volte para ${range.min} reps.${rirNote}` };
       }
       if (allTop) {
         return { badge: "Consolidar carga", tone: "badge-amber", weight: lw, reps: range.max,
@@ -2626,7 +2736,7 @@
       const target = Math.min(range.max, Math.max(range.min, minR + 1));
       return { badge: "Buscar +1 rep", tone: "badge-musgo", weight: lw, reps: target,
         summary: `Manter ${fmtKg(lw)} × ${target} reps`,
-        reason: `Última sessão: ${fmtKg(lw)} × ${reps.join(", ")} reps. Leve as séries mais fracas a ${target} reps; a carga sobe quando todas chegarem a ${range.max}.` };
+        reason: `Última sessão: ${fmtKg(lw)} × ${reps.join(", ")} reps. Leve as séries mais fracas a ${target} reps; a carga sobe quando todas chegarem a ${range.max}.${rirNote}` };
     }
 
     const MUSCLE_GROUPS = ["Peito", "Costas", "Pernas", "Ombros", "Bíceps", "Tríceps", "Core", "Outros"];
@@ -2678,7 +2788,9 @@
       const acwr = chronicVol > 0 && firstDate && firstDate <= daysAgoISO(28) ? totalVol / chronicVol : null;
 
       const avgRir = rirCount ? rirSum / rirCount : null;
-      const highVolGroups = Object.values(muscles).filter(v => v > 22).length;
+      const vaNow = volumeAnalysis();
+      const highVolGroups = vaNow.filter(x => x.zone.key === "excesso").length;
+      const falling = allExerciseTrends().filter(t => t.status === "queda").length;
 
       let status = "Pronto para progredir";
       let tone = "badge-success";
@@ -2692,11 +2804,11 @@
         status = "Descansado";
         tone = "badge-muted";
         advice = "Nenhum treino nos últimos 7 dias. Retome com cargas um pouco abaixo da última sessão.";
-      } else if ((avgRir !== null && avgRir < 1.0) || (acwr !== null && acwr > 1.5) || highVolGroups >= 2) {
+      } else if ((avgRir !== null && avgRir < 1.0) || (acwr !== null && acwr > 1.5) || highVolGroups >= 2 || falling >= 2) {
         status = "Considere deload";
         tone = "badge-danger";
-        advice = "Esforço muito próximo da falha ou aumento brusco de volume. Reduza o volume em ~40% por 5–7 dias ou mantenha RIR ≥ 3.";
-      } else if ((avgRir !== null && avgRir < 1.6) || (acwr !== null && acwr > 1.3) || highVolGroups === 1) {
+        advice = falling >= 2 ? `${falling} exercícios em queda de desempenho. Faça 5–7 dias de deload (metade das séries, RIR 4).` : "Esforço muito próximo da falha, aumento brusco de volume ou grupos acima do MRV. Reduza o volume em ~40% por 5–7 dias ou mantenha RIR ≥ 3.";
+      } else if ((avgRir !== null && avgRir < 1.6) || (acwr !== null && acwr > 1.3) || highVolGroups === 1 || falling === 1) {
         status = "Atenção à fadiga";
         tone = "badge-amber";
         advice = "Volume subiu ou esforço está alto. Priorize sono e proteína e evite levar todas as séries à falha.";
@@ -2779,7 +2891,10 @@
       const streak = computeWeekStreak();
       document.getElementById("hero-streak-badge").textContent = `🔥 ${streak} sem. seguidas`;
       document.getElementById("hero-fatigue-badge").textContent = fv.status;
-      document.getElementById("hero-readiness-text").textContent = `${fv.avgRir !== null ? `RIR médio: ${fmtNum(fv.avgRir, 1)} • ` : ""}${fv.advice}`;
+      const nextRd = getSuggestedWorkout();
+      const rd = nextRd ? workoutReadiness(nextRd) : null;
+      const rdTxt = rd && appData.workoutHistory.length ? `${nextRd.name.split(" ")[0]}: músculos ${rd.pct}% recuperados${rd.low.length ? ` (${rd.low.join(", ")} fatigado)` : ""} • ` : "";
+      document.getElementById("hero-readiness-text").textContent = `${rdTxt}${fv.avgRir !== null ? `RIR médio: ${fmtNum(fv.avgRir, 1)} • ` : ""}${fv.advice}`;
       renderBackupAlert();
 
       const pst = planStatus();
@@ -3142,7 +3257,7 @@
     function sessionModeFor(w) {
       if (!w || w.optional) return "normal";
       const st = planStatus();
-      if (st && !st.done && st.phase && /deload/i.test(st.phase.title)) return "deload";
+      if (st && !st.done && phaseIsDeload(st.phase)) return "deload";
       const last = historyChrono().filter(h => !isOptionalSession(h)).pop();
       if (last && daysBetween(last.date, todayISO()) > 7) return "retorno";
       return "normal";
@@ -3157,6 +3272,7 @@
         return openConfirm("Já existe um treino em andamento", `${activeSession.workoutName} está aberto${done ? ` com ${plural(done, "série marcada", "séries marcadas")}` : ""}. Descartar e iniciar ${w.name}?`, () => startWorkoutSession(workoutId, true));
       }
       const mode = sessionModeFor(w);
+      const phase = mode === "normal" && !w.optional ? currentPhase() : null;
       const liftedToday = appData.workoutHistory.some(h => h.date === todayISO() && !isOptionalSession(h));
       activeSession = {
         workoutId: w.id,
@@ -3168,8 +3284,8 @@
         warmupDone: false,
         exercises: w.exercises.map(ex => {
           const sug = computeOverloadSuggestion(ex, mode, w.id);
-          const nSets = mode === "deload" ? Math.ceil((ex.sets || 3) / 2) : (ex.sets || 3);
-          const rir = mode === "deload" ? 4 : mode === "retorno" ? 3 : 2;
+          const nSets = mode === "deload" ? Math.ceil((ex.sets || 3) / 2) : (ex.sets || 3) + (phase && !isTimed(ex) ? Number(phase.setsAdj) || 0 : 0);
+          const rir = mode === "deload" ? 4 : mode === "retorno" ? 3 : phase && phase.rir != null ? Number(phase.rir) : 2;
           return {
             name: ex.name,
             muscle: ex.muscle,
@@ -3199,6 +3315,7 @@
       updateElapsedDisplay();
       vibrate(25);
       if (mode === "deload") showToast("Deload: metade das séries e RIR 4.");
+      else if (phase && (phase.rir != null || phase.setsAdj)) showToast(`Etapa do plano: RIR alvo ${phase.rir ?? 2}${phase.setsAdj ? `, +${phase.setsAdj} série(s) por exercício` : ""}.`);
       else if (mode === "retorno") showToast("Retorno após pausa: mantenha as cargas, RIR 3.");
       else if (liftedToday && !w.optional) showToast("Você já fez musculação hoje. Este conta como o próximo da sequência.");
     }
@@ -3342,13 +3459,14 @@
                 <button class="btn btn-primary btn-xs" onclick="applyOverload(${ei})">Aplicar sugestão</button>
               </div>
               <div style="font-size:11.5px; color:var(--muted);">${sug.reason}</div>
+              ${autoregHints(ex, mode).map(hn => `<div class="hint-line hint-${hn.tone}">${esc(hn.txt)}</div>`).join("")}
             </div>
 
             <div class="set-header-grid">
               <div style="text-align:center;">Tipo</div>
               <div style="text-align:center;">Kg</div>
               <div style="text-align:center;">${ul === "reps" ? "Reps" : ul === "s" ? "Seg" : "Min"}</div>
-              <div style="text-align:center;">RIR</div>
+              <div style="text-align:center;">${effortLabel()}</div>
               <div style="text-align:center;">Ok</div>
             </div>
 
@@ -3359,11 +3477,7 @@
                   <input type="text" inputmode="decimal" class="set-input" value="${s.weight}" onchange="updateActiveSet(${ei},${si},'weight',this.value)" />
                   <input type="text" inputmode="numeric" class="set-input" value="${s.reps}" onchange="updateActiveSet(${ei},${si},'reps',this.value)" />
                   <select class="set-input" style="font-size:14px;" onchange="updateActiveSet(${ei},${si},'rir',this.value)">
-                    <option value="0" ${s.rir == 0 ? "selected" : ""}>0</option>
-                    <option value="1" ${s.rir == 1 ? "selected" : ""}>1</option>
-                    <option value="2" ${s.rir == 2 ? "selected" : ""}>2</option>
-                    <option value="3" ${s.rir == 3 ? "selected" : ""}>3</option>
-                    <option value="4" ${s.rir >= 4 ? "selected" : ""}>4+</option>
+                    ${effortOptions(s.rir)}
                   </select>
                   <button class="check-btn ${s.done ? "done" : ""}" onclick="toggleActiveSet(${ei},${si})">✓</button>
                 </div>
@@ -4405,20 +4519,9 @@
       fBadge.textContent = fv.status;
       fBadge.className = `badge ${fv.tone}`;
 
-      document.getElementById("muscle-volume-bars").innerHTML = Object.entries(fv.muscles).map(([m, sets]) => {
-        const pct = Math.min(100, (sets / 20) * 100);
-        const ideal = sets >= 10 && sets <= 20;
-        return `
-          <div class="stack" style="gap:4px;">
-            <div class="row-between" style="font-size:12.5px;">
-              <strong>${esc(m)}</strong>
-              <span class="tabular" style="font-weight:700; color:${ideal ? "var(--success)" : "var(--muted)"};">${sets} / 10–20 séries</span>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${sets > 22 ? "var(--danger)" : ideal ? "var(--success)" : "var(--primary)"};"></div></div>
-          </div>
-        `;
-      }).join("");
-
+      renderVolumePanel();
+      renderRecoveryPanel();
+      renderTrendsPanel();
       document.getElementById("fatigue-recommendation-box").innerHTML = `
         <strong style="font-size:13px;">Diagnóstico (7 dias)</strong>
         <div class="row wrap" style="gap:6px;">
@@ -4642,6 +4745,476 @@
       });
     }
 
+    /* =========================================================================
+       ANÁLISE DE TREINO: VOLUME (MEV/MAV/MRV), RECUPERAÇÃO, TENDÊNCIAS E MESOCICLOS
+       ========================================================================= */
+    // Séries semanais por grupo. MEV = mínimo efetivo; MAV = faixa de máxima adaptação; MRV = máximo recuperável.
+    // Valores iniciais conservadores (quem treina jiu-jitsu já tem carga extra em pernas, costas e core). Ajustáveis.
+    const DEFAULT_LANDMARKS = {
+      "Peito":   { mev: 8,  mavLo: 12, mavHi: 18, mrv: 22 },
+      "Costas":  { mev: 8,  mavLo: 12, mavHi: 18, mrv: 22 },
+      "Pernas":  { mev: 8,  mavLo: 12, mavHi: 18, mrv: 22 },
+      "Ombros":  { mev: 6,  mavLo: 10, mavHi: 18, mrv: 24 },
+      "Bíceps":  { mev: 4,  mavLo: 8,  mavHi: 14, mrv: 20 },
+      "Tríceps": { mev: 4,  mavLo: 8,  mavHi: 14, mrv: 18 },
+      "Core":    { mev: 0,  mavLo: 4,  mavHi: 12, mrv: 18 }
+    };
+    const LM_GROUPS = Object.keys(DEFAULT_LANDMARKS);
+    function landmarks() {
+      const custom = appData.goals.landmarks || {};
+      const out = {};
+      LM_GROUPS.forEach(g => { out[g] = { ...DEFAULT_LANDMARKS[g], ...(custom[g] || {}) }; });
+      return out;
+    }
+
+    // Músculos auxiliares: meia série para o grupo secundário dos compostos
+    function secondaryMuscles(e) {
+      const n = (e.name || "").toLowerCase();
+      const m = e.muscle;
+      const out = {};
+      if (m === "Peito" && /supino|flex[ãa]o|paralela|mergulho|dips|press/.test(n)) out["Tríceps"] = 0.5;
+      if (m === "Ombros" && /desenvolvimento|militar|arnold|press/.test(n)) out["Tríceps"] = 0.5;
+      if (m === "Costas" && /remada|puxada|barra fixa|pull|serrote|graviton/.test(n)) out["Bíceps"] = 0.5;
+      if (m === "Costas" && /terra|deadlift/.test(n)) out["Pernas"] = 0.5;
+      if (m === "Pernas" && /stiff|terra|deadlift|good morning/.test(n)) out["Costas"] = 0.25;
+      return out;
+    }
+    // Séries de um exercício distribuídas por grupo (principal = 1, auxiliar = fração)
+    function exerciseGroupSets(e) {
+      const n = workSetCount(e);
+      const out = {};
+      if (!n) return out;
+      const main = MUSCLE_GROUPS.includes(e.muscle) ? e.muscle : "Outros";
+      out[main] = n;
+      Object.entries(secondaryMuscles(e)).forEach(([g, f]) => { out[g] = (out[g] || 0) + n * f; });
+      return out;
+    }
+    function exerciseAvgRir(e) {
+      const sets = (e.sets || []).filter(s => s.type !== "W" && s.rir != null);
+      if (sets.length) return sets.reduce((a, s) => a + Number(s.rir), 0) / sets.length;
+      return e.rir != null ? Number(e.rir) : null;
+    }
+
+    // Volume por grupo em uma janela de dias (inclusive). Também a frequência (dias com séries diretas).
+    function groupVolume(endISO, days) {
+      const start = addDaysISO(endISO, -(days - 1));
+      const sets = {}, freq = {};
+      LM_GROUPS.forEach(g => { sets[g] = 0; freq[g] = new Set(); });
+      appData.workoutHistory.forEach(h => {
+        if (h.date < start || h.date > endISO) return;
+        (h.exercises || []).forEach(e => {
+          Object.entries(exerciseGroupSets(e)).forEach(([g, n]) => { if (sets[g] !== undefined) sets[g] += n; });
+          if (freq[e.muscle] && workSetCount(e) > 0) freq[e.muscle].add(h.date);
+        });
+      });
+      const f = {};
+      LM_GROUPS.forEach(g => { f[g] = freq[g].size; });
+      return { sets, freq: f };
+    }
+    function volumeZone(g, sets) {
+      const lm = landmarks()[g];
+      if (!lm) return { key: "na", label: "—", tone: "badge-muted" };
+      if (sets > lm.mrv) return { key: "excesso", label: "Acima do MRV", tone: "badge-danger" };
+      if (sets > lm.mavHi) return { key: "alto", label: "Alto (perto do MRV)", tone: "badge-amber" };
+      if (sets >= lm.mavLo) return { key: "ideal", label: "Na faixa MAV", tone: "badge-success" };
+      if (sets >= lm.mev) return { key: "manut", label: "Entre MEV e MAV", tone: "badge-musgo" };
+      return { key: "baixo", label: "Abaixo do MEV", tone: "badge-muted" };
+    }
+    // Resumo semanal: últimos 7 dias + média das 4 semanas anteriores
+    function volumeAnalysis() {
+      const today = todayISO();
+      const wk = groupVolume(today, 7);
+      const prev = groupVolume(addDaysISO(today, -7), 28);
+      const lm = landmarks();
+      return LM_GROUPS.map(g => {
+        const sets = Math.round(wk.sets[g] * 2) / 2;
+        const avg4 = Math.round(prev.sets[g] / 4 * 2) / 2;
+        return { group: g, sets, avg4, freq: wk.freq[g], lm: lm[g], zone: volumeZone(g, sets) };
+      }).filter(x => x.sets > 0 || x.avg4 > 0 || x.lm.mev > 0);
+    }
+
+    /* ---------- Recuperação por grupo muscular ---------- */
+    // Fadiga de cada sessão = séries × fator de esforço (RIR), dissipando com o tempo (meia-vida por grupo).
+    const RECOVERY_HALF_LIFE_H = { "Pernas": 30, "Costas": 26, "Peito": 24, "Ombros": 21, "Bíceps": 18, "Tríceps": 18, "Core": 16, "Outros": 21 };
+    const JJ_LOAD = { "Costas": 3, "Pernas": 3, "Core": 3, "Bíceps": 2, "Ombros": 1.5, "Peito": 1, "Tríceps": 1 };
+    const JJ_SCALE = { leve: 0.5, normal: 1, forte: 1.6 };
+    function rirFactor(rir) {
+      const r = rir == null || isNaN(rir) ? 2 : Number(rir);
+      return r <= 0 ? 1.3 : r <= 1 ? 1.15 : r <= 2 ? 1 : r <= 3 ? 0.85 : 0.7;
+    }
+    function sessionTimeMs(h) {
+      const t = Number(String(h.id || "").replace(/^h_/, ""));
+      if (t > 1e12 && dateToISO(new Date(t)) === h.date) return t;
+      return isoToDate(h.date).getTime() + 6 * 3600000; // sem horário: 18h
+    }
+    function muscleRecovery(nowMs = Date.now()) {
+      const lm = landmarks();
+      const fat = {};
+      LM_GROUPS.forEach(g => { fat[g] = 0; });
+      const since = nowMs - 10 * 86400000;
+      const decay = (g, t) => Math.pow(0.5, Math.max(0, nowMs - t) / 3600000 / (RECOVERY_HALF_LIFE_H[g] || 21));
+      appData.workoutHistory.forEach(h => {
+        const t = sessionTimeMs(h);
+        if (t < since || t > nowMs) return;
+        (h.exercises || []).forEach(e => {
+          const f = rirFactor(exerciseAvgRir(e));
+          Object.entries(exerciseGroupSets(e)).forEach(([g, n]) => { if (fat[g] !== undefined) fat[g] += n * f * decay(g, t); });
+        });
+      });
+      Object.entries(appData.jjByDate || {}).forEach(([d, lvl]) => {
+        const t = isoToDate(d).getTime() + 8 * 3600000; // jiu-jitsu à noite
+        if (t < since || t > nowMs) return;
+        Object.entries(JJ_LOAD).forEach(([g, n]) => { fat[g] += n * (JJ_SCALE[lvl] || 1) * decay(g, t); });
+      });
+      const out = {};
+      LM_GROUPS.forEach(g => {
+        const cap = Math.max(4, lm[g].mavHi / 2); // ~uma sessão dura do grupo
+        const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - fat[g] / cap))));
+        out[g] = { pct, label: pct >= 85 ? "Recuperado" : pct >= 60 ? "Parcial" : "Fatigado", tone: pct >= 85 ? "success" : pct >= 60 ? "amber" : "danger" };
+      });
+      return out;
+    }
+    // Prontidão de uma ficha: média da recuperação dos grupos, ponderada pelas séries
+    function workoutReadiness(w, rec = muscleRecovery()) {
+      const wsum = {};
+      (w.exercises || []).forEach(ex => {
+        if (isTimed(ex)) return;
+        Object.entries(exerciseGroupSets({ ...ex, setsDone: ex.sets || 3 })).forEach(([g, n]) => { if (rec[g]) wsum[g] = (wsum[g] || 0) + n; });
+      });
+      const tot = Object.values(wsum).reduce((a, b) => a + b, 0);
+      if (!tot) return null;
+      const pct = Math.round(Object.entries(wsum).reduce((a, [g, n]) => a + rec[g].pct * n, 0) / tot);
+      const low = Object.keys(wsum).filter(g => rec[g].pct < 60 && wsum[g] >= 2);
+      return { pct, low };
+    }
+
+    /* ---------- Tendência e estagnação por exercício ---------- */
+    function exerciseSessionsRM(name) {
+      const key = (name || "").trim().toLowerCase();
+      const out = [];
+      historyChrono().forEach(h => {
+        const e = (h.exercises || []).find(x => (x.name || "").trim().toLowerCase() === key);
+        if (!e || isTimed(e)) return;
+        const work = (e.sets || []).filter(s => s.type !== "W");
+        let rm = 0;
+        (work.length ? work : [e]).forEach(s => { rm = Math.max(rm, calc1RMEpley(s.weight, s.reps)); });
+        if (rm > 0) out.push({ date: h.date, rm });
+      });
+      return out;
+    }
+    function slopePctPerWeek(pts) {
+      if (pts.length < 3) return null;
+      const x0 = isoToDate(pts[0].date).getTime();
+      const xs = pts.map(p => (isoToDate(p.date).getTime() - x0) / (7 * 86400000));
+      const ys = pts.map(p => p.rm);
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+      if (!den || !my) return null;
+      return (xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den) / my * 100;
+    }
+    const TREND_INFO = {
+      evoluindo: { label: "Evoluindo", tone: "badge-success" },
+      oscilando: { label: "Oscilação normal", tone: "badge-musgo" },
+      estagnado: { label: "Estagnado", tone: "badge-amber" },
+      queda: { label: "Em queda", tone: "badge-danger" },
+      poucos: { label: "Poucos dados", tone: "badge-muted" },
+      inativo: { label: "Sem treinar há 5+ sem.", tone: "badge-muted" }
+    };
+    function exerciseTrend(name) {
+      const s = exerciseSessionsRM(name);
+      const today = todayISO();
+      const base = { name, sessions: s.length, last: s[s.length - 1] || null };
+      if (s.length < 4) return { ...base, status: "poucos" };
+      if (daysBetween(s[s.length - 1].date, today) > 35) return { ...base, status: "inativo" };
+      // Recorde = superar o melhor anterior em pelo menos 1% (e 0,5 kg)
+      let best = s[0].rm, prIdx = 0;
+      for (let i = 1; i < s.length; i++) {
+        if (s[i].rm >= best + Math.max(0.5, best * 0.01)) prIdx = i;
+        best = Math.max(best, s[i].rm);
+      }
+      const sinceSessions = s.length - 1 - prIdx;
+      const sinceDays = daysBetween(s[prIdx].date, today);
+      const recent = s.filter(p => p.date >= daysAgoISO(56)).slice(-8);
+      const slope = slopePctPerWeek(recent);
+      const avg = a => a.reduce((x, p) => x + p.rm, 0) / a.length;
+      const drop = s.length >= 6 ? (avg(s.slice(-3)) - avg(s.slice(-6, -3))) / avg(s.slice(-6, -3)) * 100 : null;
+      let status = "evoluindo";
+      if ((drop !== null && drop <= -3) || (slope !== null && recent.length >= 4 && slope <= -1)) status = "queda";
+      else if (sinceSessions >= 4 && sinceDays >= 21 && (slope === null || slope <= 0.3)) status = "estagnado";
+      else if (sinceSessions >= 3) status = "oscilando";
+      return { ...base, status, best, prDate: s[prIdx].date, sinceSessions, sinceDays, slope, drop };
+    }
+    function allExerciseTrends() {
+      const names = new Map();
+      appData.workoutHistory.forEach(h => (h.exercises || []).forEach(e => { if (!isTimed(e)) names.set((e.name || "").trim().toLowerCase(), e); }));
+      return [...names.values()].map(e => ({ ...exerciseTrend(e.name), muscle: e.muscle }));
+    }
+    function trendAdvice(t, va) {
+      const g = va && va.find(x => x.group === t.muscle);
+      if (t.status === "queda") return `Desempenho caindo${t.drop != null ? ` (${fmtSigned(t.drop, 1, "%")} nas 3 últimas sessões)` : ""}. Tire 5–10% da carga ou 1 série e priorize sono e comida. Se 2 ou mais exercícios caírem juntos, faça deload.`;
+      if (t.status === "estagnado") {
+        let extra = "Mude a faixa de reps (ex.: 6–8 ↔ 10–12) ou troque a variação por 4–6 semanas.";
+        if (g && g.zone.key === "excesso") extra = `${t.muscle} está acima do MRV: tire 2–4 séries semanais do grupo antes de mudar o exercício.`;
+        else if (g && g.zone.key === "baixo") extra = `${t.muscle} está abaixo do MEV: some 2–3 séries semanais.`;
+        return `Sem recorde há ${t.sinceSessions} sessões (${t.sinceDays} dias). ${extra}`;
+      }
+      if (t.status === "oscilando") return `Sem recorde há ${t.sinceSessions} sessões: normal. Mantenha a progressão e RIR 1–2.`;
+      if (t.status === "evoluindo") return t.slope != null ? `Ritmo de ${fmtSigned(t.slope, 1, "%")}/semana no 1RM estimado.` : "Siga a progressão.";
+      if (t.status === "poucos") return "Precisa de pelo menos 4 sessões para avaliar.";
+      return "";
+    }
+
+    /* ---------- Autorregulação: dicas por exercício na sessão ---------- */
+    function autoregHints(ex, mode) {
+      if (mode !== "normal" || isTimed(ex)) return [];
+      const hints = [];
+      const rec = muscleRecovery();
+      const g = ex.muscle;
+      if (rec[g] && rec[g].pct < 60) hints.push({ tone: "amber", txt: `${g} ainda em recuperação (${rec[g].pct}%). Hoje: 1 série a menos ou RIR 3.` });
+      const va = volumeAnalysis().find(x => x.group === g);
+      if (va && va.zone.key === "excesso") hints.push({ tone: "amber", txt: `${g}: ${fmtNum(va.sets, 1)} séries em 7 dias, acima do MRV (${va.lm.mrv}). Tire 1 série.` });
+      else if (va && va.zone.key === "baixo" && (!rec[g] || rec[g].pct >= 85) && va.lm.mev > 0) hints.push({ tone: "musgo", txt: `${g} abaixo do MEV (${fmtNum(va.sets, 1)}/${va.lm.mev} séries na semana). Pode somar 1 série.` });
+      const t = exerciseTrend(ex.name);
+      // Queda já vira a própria sugestão de carga; aqui só o platô
+      if (t.status === "estagnado") hints.push({ tone: t.status === "queda" ? "danger" : "amber", txt: trendAdvice(t, va ? [va] : null) });
+      return hints;
+    }
+
+    /* ---------- Mesociclos ---------- */
+    function currentPhase() { const st = planStatus(); return st && !st.done ? st.phase : null; }
+    function phaseIsDeload(ph) { return !!(ph && (ph.deload || /deload/i.test(ph.title || ""))); }
+    // Monta as semanas de um mesociclo: RIR cai do início ao fim, séries sobem, deload no final
+    function buildMesoPhases(o) {
+      const n = Math.max(2, Math.min(8, o.weeks));
+      const phases = [];
+      for (let i = 1; i <= n; i++) {
+        const t = n === 1 ? 0 : (i - 1) / (n - 1);
+        const rir = Math.round(o.rirStart - (o.rirStart - o.rirEnd) * t);
+        const setsAdj = Math.min(o.maxSets, Math.floor((i - 1) * o.maxSets / Math.max(1, n - 1)));
+        phases.push({ from: i, to: i, title: `${o.mode === "cycles" ? "Ciclo" : "Semana"} ${i} • Acumulação`, rir, setsAdj, deload: false, detail: "" });
+      }
+      if (o.deload) phases.push({ from: n + 1, to: n + 1, title: `${o.mode === "cycles" ? "Ciclo" : "Semana"} ${n + 1} • Deload`, rir: 4, setsAdj: 0, deload: true, detail: "" });
+      return phases.map(describePhase);
+    }
+    function describePhase(ph) {
+      const d = ph.deload ? "Metade das séries, mesma carga, RIR 4. Recuperar para o próximo bloco."
+        : `RIR alvo ${ph.rir}${ph.setsAdj ? ` • +${ph.setsAdj} série(s) por exercício` : " • séries da ficha"}. Siga as sugestões de carga.`;
+      return { ...ph, detail: d };
+    }
+    let mesoDraft = null;
+    function openMesoSheet() {
+      const o = { name: "Mesociclo de hipertrofia", weeks: 4, mode: "cycles", rirStart: 3, rirEnd: 1, maxSets: 1, deload: true };
+      mesoDraft = { ...o, phases: buildMesoPhases(o) };
+      ["name", "weeks", "mode", "rirStart", "rirEnd", "maxSets"].forEach(k => { document.getElementById("meso-" + k).value = o[k]; });
+      document.getElementById("meso-deload").checked = o.deload;
+      renderMesoPhases();
+      closeSheet("sheet-presets");
+      openSheet("sheet-meso");
+    }
+    function regenMeso() {
+      const v = id => document.getElementById(id).value;
+      mesoDraft = {
+        name: v("meso-name").trim() || "Mesociclo",
+        weeks: Number(v("meso-weeks")) || 4, mode: v("meso-mode"),
+        rirStart: Number(v("meso-rirStart")), rirEnd: Number(v("meso-rirEnd")), maxSets: Number(v("meso-maxSets")),
+        deload: document.getElementById("meso-deload").checked
+      };
+      if (mesoDraft.rirEnd > mesoDraft.rirStart) mesoDraft.rirEnd = mesoDraft.rirStart;
+      mesoDraft.phases = buildMesoPhases(mesoDraft);
+      renderMesoPhases();
+    }
+    function setMesoPhase(i, field, val) {
+      const ph = mesoDraft.phases[i];
+      if (field === "deload") ph.deload = !!val;
+      else ph[field] = Number(val);
+      ph.title = `${mesoDraft.mode === "cycles" ? "Ciclo" : "Semana"} ${ph.from} • ${ph.deload ? "Deload" : "Acumulação"}`;
+      mesoDraft.phases[i] = describePhase(ph);
+      renderMesoPhases();
+    }
+    function renderMesoPhases() {
+      const opt = (vals, cur) => vals.map(v => `<option value="${v}" ${Number(cur) === v ? "selected" : ""}>${v}</option>`).join("");
+      document.getElementById("meso-phases").innerHTML = `
+        <table class="rp-table"><thead><tr><th>${mesoDraft.mode === "cycles" ? "Ciclo" : "Semana"}</th><th>RIR</th><th>Séries extras</th><th>Deload</th></tr></thead><tbody>
+        ${mesoDraft.phases.map((ph, i) => `<tr>
+          <td><strong>${ph.from}</strong></td>
+          <td><select class="select" style="min-height:34px; padding:4px 8px;" onchange="setMesoPhase(${i},'rir',this.value)" ${ph.deload ? "disabled" : ""}>${opt([0, 1, 2, 3, 4], ph.rir)}</select></td>
+          <td><select class="select" style="min-height:34px; padding:4px 8px;" onchange="setMesoPhase(${i},'setsAdj',this.value)" ${ph.deload ? "disabled" : ""}>${opt([0, 1, 2], ph.setsAdj)}</select></td>
+          <td><input type="checkbox" ${ph.deload ? "checked" : ""} onchange="setMesoPhase(${i},'deload',this.checked)" /></td>
+        </tr>`).join("")}</tbody></table>`;
+    }
+    function saveMeso() {
+      if (activeSession) return showToast("Finalize ou cancele o treino em andamento antes de trocar o plano.", "error");
+      if (!appData.workouts.filter(w => !w.optional).length) return showToast("Crie pelo menos uma ficha antes do mesociclo.", "error");
+      const apply = () => {
+        archiveCurrentPlan();
+        const total = mesoDraft.phases.length;
+        appData.plan = {
+          id: "pl_" + Date.now(), presetId: "custom", name: mesoDraft.name, mode: mesoDraft.mode, weeks: total, version: 1,
+          phases: mesoDraft.phases, startDate: todayISO(),
+          rules: [
+            mesoDraft.mode === "cycles" ? "1 ciclo = todas as fichas da rotação, na ordem. O ciclo só avança quando a rotação fecha." : "Cada semana do calendário é uma etapa.",
+            "Siga o RIR alvo da etapa. As séries extras já entram ao iniciar o treino.",
+            "Se o app indicar grupo fatigado ou exercício em queda, priorize recuperar em vez de cumprir o volume."
+          ]
+        };
+        markModified("plan");
+        saveData();
+        closeSheet("sheet-meso");
+        renderWorkoutsTab();
+        showToast("Mesociclo criado! Começa hoje.");
+      };
+      if (appData.plan) openConfirm("Substituir o plano atual?", "O plano atual vai para o histórico de planos, com os resultados de cada etapa. Fichas e treinos são mantidos.", apply);
+      else apply();
+    }
+
+    // Sessões do plano agrupadas por etapa, com resultados
+    function planPhaseResults(pl = appData.plan, endISO = todayISO()) {
+      if (!pl || !pl.startDate) return [];
+      const rotIds = new Set(appData.workouts.filter(w => !w.optional).map(w => w.id));
+      const rotLen = Math.max(1, rotIds.size);
+      const sess = historyChrono().filter(h => h.date >= pl.startDate && h.date <= endISO && (pl.mode !== "cycles" || rotIds.has(h.workoutId)));
+      const unitOf = (h, i) => pl.mode === "cycles" ? Math.floor(i / rotLen) + 1 : Math.floor(daysBetween(pl.startDate, h.date) / 7) + 1;
+      const byUnit = sess.map((h, i) => ({ h, u: unitOf(h, i) }));
+      let prevBest = null;
+      return (pl.phases || []).map(ph => {
+        const ss = byUnit.filter(x => x.u >= ph.from && x.u <= ph.to).map(x => x.h);
+        if (!ss.length) return { ph, n: 0 };
+        const vol = ss.reduce((a, h) => a + sessionVolume(h), 0);
+        let rirS = 0, rirN = 0, sets = 0;
+        const best = {};
+        ss.forEach(h => (h.exercises || []).forEach(e => {
+          sets += workSetCount(e);
+          const r = exerciseAvgRir(e); if (r != null) { rirS += r; rirN++; }
+          if (isTimed(e)) return;
+          const key = (e.name || "").toLowerCase();
+          const work = (e.sets || []).filter(s => s.type !== "W");
+          (work.length ? work : [e]).forEach(s => { best[key] = Math.max(best[key] || 0, calc1RMEpley(s.weight, s.reps)); });
+        }));
+        let strength = null;
+        if (prevBest) {
+          const ch = Object.keys(best).filter(k => prevBest[k] > 0).map(k => (best[k] - prevBest[k]) / prevBest[k] * 100);
+          if (ch.length) strength = ch.reduce((a, b) => a + b, 0) / ch.length;
+        }
+        prevBest = { ...(prevBest || {}), ...best };
+        const a = ss[0].date, z = ss[ss.length - 1].date;
+        const ms = appData.measurements.filter(m => m.date >= a && m.date <= z).sort((x, y) => x.date.localeCompare(y.date));
+        return { ph, n: ss.length, from: a, to: z, vol, sets, avgRir: rirN ? rirS / rirN : null, strength, weight: ms.length ? ms[ms.length - 1].weight : null };
+      });
+    }
+    function archiveCurrentPlan() {
+      const pl = appData.plan;
+      if (!pl || !pl.startDate) return;
+      const res = planPhaseResults(pl).filter(r => r.n);
+      if (!res.length) return;
+      if (!Array.isArray(appData.planHistory)) appData.planHistory = [];
+      appData.planHistory.push({
+        id: "plh_" + Date.now(), name: pl.name, startDate: pl.startDate, endDate: todayISO(), updatedAt: Date.now(),
+        phases: res.map(r => ({ title: r.ph.title, n: r.n, vol: r.vol, sets: r.sets, avgRir: r.avgRir, strength: r.strength, weight: r.weight }))
+      });
+    }
+    function phaseResultsTable(rows) {
+      if (!rows.length) return `<p class="rp-empty">Nenhuma etapa com treinos ainda.</p>`;
+      return `<table class="rp-table"><thead><tr><th>Etapa</th><th class="num">Treinos</th><th class="num">Séries</th><th class="num">RIR médio</th><th class="num">Força</th><th class="num">Peso</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td>${esc(r.title || r.ph.title)}</td><td class="num">${r.n}</td><td class="num">${r.sets}</td><td class="num">${r.avgRir != null ? fmtNum(r.avgRir, 1) : "—"}</td><td class="num">${r.strength != null ? fmtSigned(r.strength, 1, "%") : "—"}</td><td class="num">${r.weight != null ? fmtNum(r.weight, 1) + " kg" : "—"}</td></tr>`).join("")}
+      </tbody></table><p class="rp-note">Força = variação média do 1RM estimado dos exercícios em relação à etapa anterior.</p>`;
+    }
+
+    /* ---------- Configuração: MEV/MAV/MRV e escala de esforço ---------- */
+    function openLandmarksSheet() {
+      const lm = landmarks();
+      document.getElementById("lm-scale").value = appData.goals.effortScale || "rir";
+      document.getElementById("lm-grid").innerHTML = `
+        <table class="rp-table"><thead><tr><th>Grupo</th><th class="num">MEV</th><th class="num">MAV de</th><th class="num">MAV até</th><th class="num">MRV</th></tr></thead><tbody>
+        ${LM_GROUPS.map(g => `<tr><td>${g}</td>${["mev", "mavLo", "mavHi", "mrv"].map(k => `<td class="num"><input type="text" inputmode="numeric" class="input lm-in" data-g="${g}" data-k="${k}" value="${lm[g][k]}" style="min-height:34px; width:56px; padding:4px 6px; text-align:center;" /></td>`).join("")}</tr>`).join("")}
+        </tbody></table>`;
+      openSheet("sheet-landmarks");
+    }
+    function saveLandmarks() {
+      const out = {};
+      let bad = null;
+      document.querySelectorAll(".lm-in").forEach(inp => {
+        const g = inp.dataset.g, k = inp.dataset.k;
+        const v = parseDecimal(inp.value);
+        if (!out[g]) out[g] = {};
+        out[g][k] = v == null ? DEFAULT_LANDMARKS[g][k] : Math.max(0, Math.round(v));
+      });
+      Object.entries(out).forEach(([g, x]) => { if (!(x.mev <= x.mavLo && x.mavLo <= x.mavHi && x.mavHi <= x.mrv)) bad = g; });
+      if (bad) return showToast(`${bad}: use MEV ≤ MAV de ≤ MAV até ≤ MRV.`, "error");
+      appData.goals.landmarks = out;
+      appData.goals.effortScale = document.getElementById("lm-scale").value;
+      markModified("goals");
+      saveData();
+      closeSheet("sheet-landmarks");
+      renderAnalysisTab();
+      showToast("Configuração salva!");
+    }
+    function resetLandmarks() {
+      LM_GROUPS.forEach(g => ["mev", "mavLo", "mavHi", "mrv"].forEach(k => {
+        const inp = document.querySelector(`.lm-in[data-g="${g}"][data-k="${k}"]`);
+        if (inp) inp.value = DEFAULT_LANDMARKS[g][k];
+      }));
+    }
+    // RPE = 10 − RIR (o app guarda sempre o RIR)
+    function effortOptions(cur) {
+      const rpe = appData.goals.effortScale === "rpe";
+      return [0, 1, 2, 3, 4].map(r => `<option value="${r}" ${(r === 4 ? cur >= 4 : cur == r) ? "selected" : ""}>${rpe ? (r === 4 ? "≤6" : 10 - r) : (r === 4 ? "4+" : r)}</option>`).join("");
+    }
+    function effortLabel() { return appData.goals.effortScale === "rpe" ? "RPE" : "RIR"; }
+
+    /* ---------- Painéis da aba Análises ---------- */
+    function renderVolumePanel() {
+      const va = volumeAnalysis();
+      document.getElementById("muscle-volume-bars").innerHTML = va.length ? va.map(x => {
+        const top = Math.max(x.lm.mrv * 1.15, x.sets, 1);
+        const p = v => Math.min(100, v / top * 100).toFixed(1);
+        const color = { excesso: "var(--danger)", alto: "var(--amber)", ideal: "var(--success)", manut: "var(--primary-sage)", baixo: "var(--muted)" }[x.zone.key];
+        return `<div class="stack" style="gap:4px;">
+          <div class="row-between wrap" style="font-size:12.5px; gap:4px;">
+            <strong>${esc(x.group)}</strong>
+            <span class="row" style="gap:6px;"><span class="tabular" style="font-weight:700;">${fmtNum(x.sets, x.sets % 1 ? 1 : 0)} séries</span><span class="badge ${x.zone.tone}">${x.zone.label}</span></span>
+          </div>
+          <div class="lm-track">
+            <div class="lm-zone" style="left:${p(x.lm.mavLo)}%; width:${(p(x.lm.mavHi) - p(x.lm.mavLo)).toFixed(1)}%;"></div>
+            <div class="lm-mark" style="left:${p(x.lm.mev)}%;" title="MEV"></div>
+            <div class="lm-mark lm-mrv" style="left:${p(x.lm.mrv)}%;" title="MRV"></div>
+            <div class="lm-fill" style="width:${p(x.sets)}%; background:${color};"></div>
+          </div>
+          <div class="info-note">MEV ${x.lm.mev} • MAV ${x.lm.mavLo}–${x.lm.mavHi} • MRV ${x.lm.mrv} • ${x.freq}x na semana • média 4 sem.: ${fmtNum(x.avg4, x.avg4 % 1 ? 1 : 0)}</div>
+        </div>`;
+      }).join("") : `<div class="info-note">Sem treinos nas últimas 5 semanas.</div>`;
+    }
+    function renderRecoveryPanel() {
+      const rec = muscleRecovery();
+      const el = document.getElementById("recovery-panel");
+      if (!el) return;
+      const rows = LM_GROUPS.map(g => `<div class="stack" style="gap:3px;">
+          <div class="row-between" style="font-size:12.5px;"><strong>${g}</strong><span class="tabular" style="font-weight:700; color:var(--${rec[g].tone});">${rec[g].pct}% • ${rec[g].label}</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${rec[g].pct}%; background:var(--${rec[g].tone});"></div></div>
+        </div>`).join("");
+      const ws = appData.workouts.filter(w => !w.optional).map(w => ({ w, r: workoutReadiness(w, rec) })).filter(x => x.r).sort((a, b) => b.r.pct - a.r.pct);
+      const next = getSuggestedWorkout();
+      el.innerHTML = rows + (ws.length ? `<div class="overload-box"><strong style="font-size:13px;">Fichas mais aptas agora</strong>
+        ${ws.map(x => `<div class="row-between" style="font-size:12.5px;"><span>${esc(x.w.name)}${next && next.id === x.w.id ? ` <span class="badge badge-musgo">próxima</span>` : ""}</span><span class="tabular" style="font-weight:700;">${x.r.pct}%${x.r.low.length ? ` • ${x.r.low.join(", ")} fatigado` : ""}</span></div>`).join("")}
+        </div>` : "");
+    }
+    function renderTrendsPanel() {
+      const el = document.getElementById("trends-panel");
+      if (!el) return;
+      const va = volumeAnalysis();
+      const order = { queda: 0, estagnado: 1, oscilando: 2, evoluindo: 3, poucos: 4, inativo: 5 };
+      const ts = allExerciseTrends().filter(t => t.status !== "inativo").sort((a, b) => order[a.status] - order[b.status] || (b.sessions - a.sessions));
+      if (!ts.length) { el.innerHTML = `<div class="info-note">Registre treinos para ver as tendências.</div>`; return; }
+      const cnt = k => ts.filter(t => t.status === k).length;
+      el.innerHTML = `<div class="row wrap" style="gap:6px;">
+          <span class="badge badge-success">${cnt("evoluindo")} evoluindo</span><span class="badge badge-musgo">${cnt("oscilando")} oscilando</span>
+          <span class="badge badge-amber">${cnt("estagnado")} estagnado(s)</span><span class="badge badge-danger">${cnt("queda")} em queda</span>
+        </div>` + ts.map(t => `<div class="overload-box" style="gap:4px;">
+          <div class="row-between wrap" style="gap:6px;"><strong style="font-size:13px;">${esc(t.name)}</strong><span class="badge ${TREND_INFO[t.status].tone}">${TREND_INFO[t.status].label}</span></div>
+          <div class="info-note">${t.best ? `Melhor 1RM est.: ${fmtNum(t.best, 1)} kg (${fmtDateShort(t.prDate)}) • ` : ""}${t.sessions} sessões</div>
+          <div style="font-size:12px; color:var(--text-soft);">${esc(trendAdvice(t, va))}</div>
+        </div>`).join("");
+    }
+
     /* ---------- Relatórios ---------- */
     const REPORT_PERIODS = [{ v: "7", l: "7 dias" }, { v: "30", l: "30 dias" }, { v: "90", l: "90 dias" }, { v: "365", l: "1 ano" }];
     let reportPeriod = "30";
@@ -4669,10 +5242,8 @@
       const muscles = {};
       let sets = 0;
       sessions.forEach(h => (h.exercises || []).forEach(e => {
-        const m = MUSCLE_GROUPS.includes(e.muscle) ? e.muscle : "Outros";
-        const n = workSetCount(e);
-        muscles[m] = (muscles[m] || 0) + n;
-        sets += n;
+        Object.entries(exerciseGroupSets(e)).forEach(([g, n]) => { muscles[g] = (muscles[g] || 0) + n; });
+        sets += workSetCount(e);
       }));
 
       // Recordes: sessão em que o 1RM estimado supera tudo o que veio antes (inclusive no período)
@@ -4752,10 +5323,27 @@
       }
       const volSeries = buckets.map(b => { const ss = sessions.filter(b.match); return { label: b.label, value: ss.reduce((x, h) => x + sessionVolume(h), 0), n: ss.length }; });
 
+      // Força por exercício: primeira e melhor sessão do período + tendência
+      const exMap = {};
+      sessions.forEach(h => (h.exercises || []).forEach(e => {
+        if (isTimed(e)) return;
+        const key = (e.name || "").trim().toLowerCase();
+        const work = (e.sets || []).filter(st => st.type !== "W");
+        let rm = 0;
+        (work.length ? work : [e]).forEach(st => { rm = Math.max(rm, calc1RMEpley(st.weight, st.reps)); });
+        if (rm <= 0) return;
+        if (!exMap[key]) exMap[key] = { name: e.name, first: rm, best: rm, n: 0 };
+        exMap[key].best = Math.max(exMap[key].best, rm);
+        exMap[key].last = rm;
+        exMap[key].n++;
+      }));
+      const strength = Object.values(exMap).map(x => ({ ...x, pct: x.n > 1 ? (x.last - x.first) / x.first * 100 : null, trend: exerciseTrend(x.name).status }))
+        .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+      const planRows = appData.plan ? planPhaseResults().filter(x => x.n && x.to >= start) : [];
       const jj = Object.entries(appData.jjByDate || {}).filter(([d]) => inRange(d, start, end));
       const jjCount = { total: jj.length, forte: jj.filter(([, v]) => v === "forte").length, normal: jj.filter(([, v]) => v === "normal").length, leve: jj.filter(([, v]) => v === "leve").length };
 
-      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, bodySeries, habits, volSeries, jj: jjCount, perWeek: sessions.length / (days / 7) };
+      return { days, start, end, sessions, vol, prevVol, minutes, sets, muscles, prs, body, bodySeries, habits, volSeries, strength, planRows, jj: jjCount, perWeek: sessions.length / (days / 7) };
     }
 
     function reportVolDelta(r) { return r.prevVol > 0 ? ((r.vol - r.prevVol) / r.prevVol) * 100 : null; }
@@ -4792,12 +5380,22 @@
       const ms = Object.entries(r.muscles).sort((a, b) => b[1] - a[1]);
       if (ms.length) {
         L.push("Séries por grupo muscular (média semanal):");
-        ms.forEach(([m, n]) => L.push(`  - ${m}: ${n} (${fmtNum(n / (r.days / 7), 1)}/sem)`));
+        ms.forEach(([m, n]) => L.push(`  - ${m}: ${fmtNum(n, n % 1 ? 1 : 0)} (${fmtNum(n / (r.days / 7), 1)}/sem • ${volumeZone(m, n / Math.max(1, r.days / 7)).label})`));
       }
       L.push("");
       L.push("== RECORDES (1RM ESTIMADO) ==");
       if (r.prs.length) r.prs.forEach(p => L.push(`  - ${fmtDate(p.date)} ${p.name}: ${p.txt} → ${fmtNum(p.rm, 1)} kg (${fmtSigned(p.gain, 1)} kg no período${p.count > 1 ? `, ${p.count} recordes` : ""})`));
       else L.push("  Nenhum recorde no período.");
+      if (r.strength.length) {
+        L.push("");
+        L.push("== FORÇA POR EXERCÍCIO (1RM ESTIMADO) ==");
+        r.strength.forEach(x => L.push(`  - ${x.name}: ${fmtNum(x.first, 1)} → ${fmtNum(x.last, 1)} kg${x.pct != null ? ` (${fmtSigned(x.pct, 1, "%")})` : ""} • ${TREND_INFO[x.trend].label}`));
+      }
+      if (r.planRows.length) {
+        L.push("");
+        L.push(`== PLANO: ${appData.plan.name.toUpperCase()} ==`);
+        r.planRows.forEach(x => L.push(`  - ${x.ph.title}: ${x.n} treino(s), ${x.sets} séries, RIR médio ${x.avgRir != null ? fmtNum(x.avgRir, 1) : "—"}, força ${x.strength != null ? fmtSigned(x.strength, 1, "%") : "—"}`));
+      }
       L.push("");
       L.push("== CORPO ==");
       if (r.body) {
@@ -4893,7 +5491,7 @@
         H.push(`<div class="rp-block rp-chart"><div class="rp-chart-title">Volume por ${r.days > 90 ? "mês" : r.days <= 7 ? "dia" : "semana"} (kg)</div>${rpBarSVG(r.volSeries, { fmt: Math.max(...r.volSeries.map(x => x.value)) >= 10000 ? v => fmtNum(v / 1000, 1) + " t" : v => fmtNum(v), title: "Volume" })}</div>`);
         const ms = Object.entries(r.muscles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         const maxS = Math.max(1, ...ms.map(([, n]) => n));
-        if (ms.length) H.push(`<div class="rp-block"><table class="rp-table"><thead><tr><th>Grupo muscular</th><th class="num">Séries</th><th class="num">Por semana</th><th class="rp-bar-col"></th></tr></thead><tbody>${ms.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="num">${n}</td><td class="num">${fmtNum(n / (r.days / 7), 1)}</td><td class="rp-bar-col"><span class="rp-bar" style="width:${Math.round(n / maxS * 100)}%"></span></td></tr>`).join("")}</tbody></table></div>`);
+        if (ms.length) H.push(`<div class="rp-block"><table class="rp-table"><thead><tr><th>Grupo muscular</th><th class="num">Séries</th><th class="num">Por semana</th><th>Zona (média semanal)</th><th class="rp-bar-col"></th></tr></thead><tbody>${ms.map(([m, n]) => { const pw = n / Math.max(1, r.days / 7); const z = volumeZone(m, pw); return `<tr><td>${esc(m)}</td><td class="num">${fmtNum(n, n % 1 ? 1 : 0)}</td><td class="num">${fmtNum(pw, 1)}</td><td>${z.key === "na" ? "—" : esc(z.label)}</td><td class="rp-bar-col"><span class="rp-bar" style="width:${Math.round(n / maxS * 100)}%"></span></td></tr>`; }).join("")}</tbody></table><p class="rp-note">Compostos somam meia série no músculo auxiliar (ex.: supino → tríceps). Zonas pelos seus MEV, MAV e MRV.</p></div>`);
       } else H.push(`<p class="rp-empty">Nenhuma sessão no período.</p>`);
       H.push(`</section>`);
 
@@ -4901,6 +5499,14 @@
       H.push(`<section class="rp-sec"><h2>Recordes <small>1RM estimado</small></h2>`);
       H.push(r.prs.length ? `<table class="rp-table"><thead><tr><th>Data</th><th>Exercício</th><th class="num">Série</th><th class="num">1RM</th><th class="num">Ganho no período</th></tr></thead><tbody>${r.prs.map(p => `<tr><td>${fmtDateShort(p.date)}</td><td>${esc(p.name)}${p.count > 1 ? ` <span class="rp-tag">${p.count}×</span>` : ""}</td><td class="num">${esc(p.txt)}</td><td class="num">${fmtNum(p.rm, 1)} kg</td><td class="num">${delta(p.gain, 1, " kg", "up")}</td></tr>`).join("")}</tbody></table><p class="rp-note">Uma linha por exercício, com o último recorde do período. Conta recorde quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%.</p>` : `<p class="rp-empty">Nenhum recorde no período (conta quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%).</p>`);
       H.push(`</section>`);
+
+      // Força por exercício
+      if (r.strength.length) {
+        H.push(`<section class="rp-sec"><h2>Força por exercício <small>1RM estimado</small></h2><table class="rp-table"><thead><tr><th>Exercício</th><th class="num">Sessões</th><th class="num">Início</th><th class="num">Última</th><th class="num">Variação</th><th>Tendência</th></tr></thead><tbody>${r.strength.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${x.n}</td><td class="num">${fmtNum(x.first, 1)}</td><td class="num">${fmtNum(x.last, 1)}</td><td class="num">${x.pct != null ? delta(x.pct, 1, "%", "up") : "—"}</td><td>${esc(TREND_INFO[x.trend].label)}</td></tr>`).join("")}</tbody></table><p class="rp-note">Tendência considera todo o histórico do exercício: estagnado = sem recorde há 4+ sessões e 3+ semanas.</p></section>`);
+      }
+
+      // Etapas do plano
+      if (r.planRows.length) H.push(`<section class="rp-sec rp-block"><h2>Plano: ${esc(appData.plan.name)} <small>resultados por etapa</small></h2>${phaseResultsTable(r.planRows)}</section>`);
 
       // Corpo
       H.push(`<section class="rp-sec"><h2>Corpo</h2>`);
@@ -5131,6 +5737,7 @@
       if (activeSession) return showToast("Finalize ou cancele o treino em andamento antes de trocar o plano.", "error");
       const hasW = appData.workouts.length > 0;
       openConfirm("Carregar plano?", `${hasW ? "Suas fichas atuais serão substituídas pelas fichas do plano. " : ""}As metas serão atualizadas e o plano começa hoje. Histórico, medidas e fotos são mantidos.`, () => {
+        archiveCurrentPlan();
         const now = Date.now();
         appData.workouts.forEach(w => { if (!p.workouts.some(x => x.id === w.id)) markDeleted("w:" + w.id); });
         appData.workouts = JSON.parse(JSON.stringify(p.workouts)).map(w => ({ ...w, updatedAt: now }));
@@ -5317,6 +5924,10 @@
             </div>
           </div>
         </div>
+        <div class="accordion-item">
+          <button class="accordion-head" type="button" onclick="this.parentElement.classList.toggle('open')"><strong style="font-size:13px;">Resultados por etapa</strong><span>▾</span></button>
+          <div class="accordion-body"><div style="padding-top:10px; overflow-x:auto;">${phaseResultsTable(planPhaseResults().filter(r => r.n))}</div></div>
+        </div>
         <div class="row wrap" style="gap:6px;">
           <button class="btn btn-outline btn-xs" onclick="confirmRestartPlan()">Reiniciar plano</button>
           <button class="btn btn-outline btn-xs" onclick="confirmRemovePlan()">Remover plano</button>
@@ -5325,7 +5936,8 @@
     }
 
     function confirmRestartPlan() {
-      openConfirm("Reiniciar plano?", "A contagem volta para o início a partir de hoje. Fichas e histórico não mudam.", () => {
+      openConfirm("Reiniciar plano?", "A contagem volta para o início a partir de hoje. Os resultados do bloco atual vão para o histórico de planos.", () => {
+        archiveCurrentPlan();
         appData.plan.startDate = todayISO();
         markModified("plan");
         saveData();
@@ -5333,7 +5945,8 @@
       });
     }
     function confirmRemovePlan() {
-      openConfirm("Remover plano?", "O acompanhamento de semanas e fases some. As fichas continuam.", () => {
+      openConfirm("Remover plano?", "O acompanhamento de semanas e fases some; os resultados ficam no histórico de planos. As fichas continuam.", () => {
+        archiveCurrentPlan();
         delete appData.plan;
         markModified("plan");
         saveData();
@@ -5389,6 +6002,7 @@
       mergeList("workouts", "w:");
       mergeList("workoutHistory", "h:");
       mergeList("measurements", "m:");
+      mergeList("planHistory", "plh:");
 
       // Uma avaliação por dia: fica a mais recente
       const byDate = new Map();
