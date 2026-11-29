@@ -23,7 +23,27 @@ App pessoal de treinos, composição corporal e hábitos. É um único arquivo H
 
 ## Onde ficam os dados
 
-Os dados NÃO vão para o GitHub. Ficam apenas no navegador do aparelho (localStorage e IndexedDB). Cada aparelho tem os próprios dados. Para levar de um para outro, use Análises > Backup & Dados > Exportar JSON / Importar JSON.
+Os dados NÃO vão para o GitHub. Ficam apenas no navegador do aparelho (localStorage e IndexedDB). Cada aparelho tem os próprios dados.
+
+## Usar em dois celulares
+
+Em Análises > Backup & Dados:
+
+1. No celular 1: Exportar JSON (marque "Incluir fotos" se quiser levar as fotos).
+2. Envie o arquivo para o celular 2 (WhatsApp, e-mail, Drive, AirDrop).
+3. No celular 2: Mesclar JSON. Ele junta os dados dos dois sem apagar nada.
+4. Para os dois ficarem iguais, faça o caminho inverso: exporte no 2 e mescle no 1.
+
+Como a mesclagem decide:
+
+- Treinos, avaliações, fichas, fotos e dias de jiu-jitsu dos dois aparelhos são somados.
+- O que foi apagado em um aparelho também é apagado no outro (não volta).
+- Se o mesmo item foi alterado nos dois, vale a alteração mais recente. Hábitos do mesmo dia seguem a mesma regra.
+- Uma avaliação por dia: se os dois têm avaliação na mesma data, fica a mais recente.
+- Metas e plano: vale o aparelho que alterou por último.
+- Mesclar o mesmo arquivo duas vezes não duplica nada.
+
+"Restaurar JSON" é diferente: substitui todos os dados do aparelho pelo arquivo. Use só para recuperar um backup.
 
 Faça backups periódicos. O app avisa quando o último backup tem mais de 14 dias.
 

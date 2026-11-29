@@ -1306,6 +1306,7 @@
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
         </div>
+        <div class="info-note"><strong>Dois celulares:</strong> exporte no celular 1 e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
           <input type="checkbox" id="backup-include-photos" />
           <span>Incluir fotos do IndexedDB no backup JSON</span>
@@ -1313,7 +1314,11 @@
         <div class="row wrap" style="gap:8px;">
           <button class="btn btn-primary btn-sm" onclick="exportBackupJSON()">Exportar JSON</button>
           <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-            Importar JSON
+            Mesclar JSON
+            <input type="file" accept=".json" class="hidden" onchange="mergeBackupJSON(event)" />
+          </label>
+          <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+            Restaurar JSON
             <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
           </label>
           <button class="btn btn-soft btn-sm" onclick="exportCSV('treinos')">CSV Treinos</button>
@@ -2080,6 +2085,9 @@
         workouts: [],
         workoutHistory: [],
         measurements: [],
+        // Sincronização entre aparelhos: quando cada item foi apagado / alterado (ms)
+        deleted: {},
+        modified: {},
         lastBackupAt: null
       };
     }
@@ -2091,6 +2099,7 @@
       d.goals = { ...base.goals, ...((parsed && parsed.goals) || {}) };
       ["workouts", "workoutHistory", "measurements"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
       if (!d.habitsByDate || typeof d.habitsByDate !== "object") d.habitsByDate = {};
+      ["deleted", "modified"].forEach(k => { if (!d[k] || typeof d[k] !== "object" || Array.isArray(d[k])) d[k] = {}; });
       // Jiu-jitsu: { "AAAA-MM-DD": "leve" | "normal" | "forte" } (converte a lista antiga de datas)
       if (!d.jjByDate || typeof d.jjByDate !== "object" || Array.isArray(d.jjByDate)) d.jjByDate = {};
       if (Array.isArray(d.jjLog)) d.jjLog.forEach(iso => { if (!d.jjByDate[iso]) d.jjByDate[iso] = "normal"; });
@@ -2132,6 +2141,10 @@
         storageWriteOk = false;
       }
     }
+
+    // Marcas usadas para mesclar dados de dois aparelhos
+    function markDeleted(key) { if (!appData.deleted) appData.deleted = {}; appData.deleted[key] = Date.now(); }
+    function markModified(key) { if (!appData.modified) appData.modified = {}; appData.modified[key] = Date.now(); }
 
     let appData = loadData();
     let currentTab = "hoje";
@@ -2825,6 +2838,7 @@
     function updateHabit(field, delta) {
       const h = getTodayHabits();
       h[field] = Math.max(0, Number(((h[field] || 0) + delta).toFixed(2)));
+      h.updatedAt = Date.now();
       saveData();
       vibrate(12);
       renderHabits();
@@ -2878,6 +2892,7 @@
       appData.goals.protein = Math.max(20, parseDecimal(document.getElementById("hg-protein").value) || 165);
       appData.goals.calories = Math.max(800, parseDecimal(document.getElementById("hg-calories").value) || 2350);
       appData.goals.sleep = Math.max(4, parseDecimal(document.getElementById("hg-sleep").value) || 7.5);
+      markModified("goals");
       saveData();
       closeSheet("sheet-habit-goals");
       renderToday();
@@ -3057,7 +3072,7 @@
 
       const idx = appData.workouts.findIndex(x => x.id === id);
       const old = appData.workouts.find(x => x.id === id);
-      const obj = { id, name, description: desc, exercises, ...(document.getElementById("wf-optional").checked ? { optional: true } : {}) };
+      const obj = { id, name, description: desc, exercises, ...(document.getElementById("wf-optional").checked ? { optional: true } : {}), updatedAt: Date.now() };
       if (idx >= 0) appData.workouts[idx] = obj;
       else appData.workouts.push(obj);
 
@@ -3073,6 +3088,7 @@
       const copy = JSON.parse(JSON.stringify(orig));
       copy.id = "w_" + Date.now();
       copy.name = orig.name + " (Cópia)";
+      copy.updatedAt = Date.now();
       appData.workouts.push(copy);
       saveData();
       renderWorkoutsTab();
@@ -3082,6 +3098,7 @@
     function deleteWorkout(id) {
       openConfirm("Excluir ficha?", "Esta ficha será removida. O histórico já salvo será mantido.", () => {
         appData.workouts = appData.workouts.filter(w => w.id !== id);
+        markDeleted("w:" + id);
         saveData();
         renderWorkoutsTab();
         showToast("Ficha excluída.");
@@ -3466,7 +3483,8 @@
         totalVolume,
         mode: activeSession.mode || "normal",
         lowBack: !!activeSession.lowBack,
-        exercises: recordedExercises
+        exercises: recordedExercises,
+        updatedAt: Date.now()
       });
 
       saveData();
@@ -3814,6 +3832,7 @@
       if (!m) return;
       openConfirm("Excluir avaliação?", `A avaliação de ${fmtDate(m.date)} (${fmtNum(m.weight, 1)} kg) será removida.`, () => {
         appData.measurements = appData.measurements.filter(x => x.id !== id);
+        markDeleted("m:" + id);
         saveData();
         closeSheet("sheet-measurement");
         renderBodyTab();
@@ -4074,7 +4093,8 @@
         armL: v("m-armL"),
         thighR: v("m-thighR"),
         thighL: v("m-thighL"),
-        calf: v("m-calf")
+        calf: v("m-calf"),
+        updatedAt: Date.now()
       };
       if (!rec.weight || !rec.height) return showToast("Informe peso e altura.", "error");
 
@@ -4095,6 +4115,7 @@
       const sameDay = appData.measurements.find(m => m.date === rec.date && m.id !== rec.id);
       const save = () => {
         appData.measurements = appData.measurements.filter(m => m.id !== rec.id && !(sameDay && m.id === sameDay.id));
+        if (sameDay) markDeleted("m:" + sameDay.id);
         appData.measurements.push(rec);
         if (!appData.goals.height) appData.goals.height = rec.height;
         saveData();
@@ -4134,6 +4155,7 @@
       const hgt = parseDecimal(document.getElementById("g-height").value);
       if (hgt && (hgt < 100 || hgt > 230)) return showToast("Altura fora da faixa (100–230 cm).", "error");
       appData.goals.height = hgt;
+      markModified("goals");
       saveData();
       closeSheet("sheet-body-goals");
       renderBodyTab();
@@ -4239,6 +4261,8 @@
         openConfirm("Excluir foto?", "A foto será removida permanentemente do dispositivo.", async () => {
           closeSheet("sheet-photo-view");
           await removePhoto(p.id);
+          markDeleted("ph:" + p.id);
+          saveData();
           renderPhotosGallery();
           showToast("Foto excluída.");
         });
@@ -4578,6 +4602,7 @@
       if (!h) return;
       openConfirm("Excluir sessão?", `${h.workoutName} de ${fmtDate(h.date)} será removida do histórico.`, () => {
         appData.workoutHistory = appData.workoutHistory.filter(x => x.id !== id);
+        markDeleted("h:" + id);
         saveData();
         renderAnalysisTab();
         showToast("Sessão excluída.");
@@ -4906,9 +4931,13 @@
       if (activeSession) return showToast("Finalize ou cancele o treino em andamento antes de trocar o plano.", "error");
       const hasW = appData.workouts.length > 0;
       openConfirm("Carregar plano?", `${hasW ? "Suas fichas atuais serão substituídas pelas fichas do plano. " : ""}As metas serão atualizadas e o plano começa hoje. Histórico, medidas e fotos são mantidos.`, () => {
-        appData.workouts = JSON.parse(JSON.stringify(p.workouts));
+        const now = Date.now();
+        appData.workouts.forEach(w => { if (!p.workouts.some(x => x.id === w.id)) markDeleted("w:" + w.id); });
+        appData.workouts = JSON.parse(JSON.stringify(p.workouts)).map(w => ({ ...w, updatedAt: now }));
         appData.goals = { ...appData.goals, ...p.goals };
         appData.plan = { ...JSON.parse(JSON.stringify(p.plan)), presetId: p.id, startDate: todayISO() };
+        markModified("goals");
+        markModified("plan");
         saveData();
         closeSheet("sheet-presets");
         renderWorkoutsTab();
@@ -4971,7 +5000,8 @@
     let jjSheetDate = null;
     function setJJ(level) {
       if (!appData.jjByDate) appData.jjByDate = {};
-      if (level) appData.jjByDate[jjSheetDate] = level; else delete appData.jjByDate[jjSheetDate];
+      if (level) { appData.jjByDate[jjSheetDate] = level; markModified("jj:" + jjSheetDate); }
+      else { delete appData.jjByDate[jjSheetDate]; markDeleted("jj:" + jjSheetDate); }
       saveData();
       vibrate(15);
       closeSheet("sheet-jj");
@@ -5097,6 +5127,7 @@
     function confirmRestartPlan() {
       openConfirm("Reiniciar plano?", "A contagem volta para o início a partir de hoje. Fichas e histórico não mudam.", () => {
         appData.plan.startDate = todayISO();
+        markModified("plan");
         saveData();
         renderPlanCard();
       });
@@ -5104,6 +5135,7 @@
     function confirmRemovePlan() {
       openConfirm("Remover plano?", "O acompanhamento de semanas e fases some. As fichas continuam.", () => {
         delete appData.plan;
+        markModified("plan");
         saveData();
         renderPlanCard();
       });
@@ -5129,6 +5161,130 @@
       renderBackupAlert();
       updateStorageNote();
       showToast(includePhotos ? "Backup com fotos exportado!" : "Backup JSON exportado!");
+    }
+
+
+    /* Mesclar backup de outro aparelho: junta tudo, vence a alteração mais recente e respeita exclusões */
+    function mergeAppData(local, remote) {
+      const out = normalizeData(JSON.parse(JSON.stringify(local)));
+      const rem = normalizeData(remote);
+      const added = { treinos: 0, medidas: 0, fichas: 0, dias: 0 };
+      // Exclusões e alterações: vale a marca mais recente dos dois aparelhos
+      for (const k of ["deleted", "modified"]) {
+        for (const [key, t] of Object.entries(rem[k])) if (!(out[k][key] >= t)) out[k][key] = t;
+      }
+      const del = out.deleted;
+      const ts = r => Number(r && r.updatedAt) || 0;
+      const isDeleted = (key, t) => del[key] != null && del[key] >= t;
+
+      const mergeList = (field, prefix) => {
+        const map = new Map(out[field].map(r => [r.id, r]));
+        rem[field].forEach(r => {
+          if (!r || r.id == null) return;
+          const cur = map.get(r.id);
+          if (!cur || ts(r) > ts(cur)) map.set(r.id, r);
+        });
+        out[field] = [...map.values()].filter(r => !isDeleted(prefix + r.id, ts(r)));
+      };
+      mergeList("workouts", "w:");
+      mergeList("workoutHistory", "h:");
+      mergeList("measurements", "m:");
+
+      // Uma avaliação por dia: fica a mais recente
+      const byDate = new Map();
+      out.measurements.forEach(m => {
+        const cur = byDate.get(m.date);
+        const loser = !cur ? null : ts(m) > ts(cur) ? cur : m;
+        if (loser) del["m:" + loser.id] = Math.max(del["m:" + loser.id] || 0, ts(loser));
+        if (loser !== m) byDate.set(m.date, m);
+      });
+      out.measurements = [...byDate.values()];
+
+      // Hábitos por dia: vale o registro alterado por último; sem marca, fica o maior valor de cada campo
+      for (const [d, h] of Object.entries(rem.habitsByDate)) {
+        const cur = out.habitsByDate[d];
+        if (!cur) { out.habitsByDate[d] = h; added.dias++; }
+        else if (ts(h) > ts(cur)) out.habitsByDate[d] = h;
+        else if (ts(h) === ts(cur)) {
+          const m = { ...cur };
+          for (const [f, v] of Object.entries(h)) if (typeof v === "number" && !(m[f] >= v)) m[f] = v;
+          out.habitsByDate[d] = m;
+        }
+      }
+
+      // Jiu-jitsu por dia
+      const mod = out.modified;
+      const localJJ = local.jjByDate || {};
+      for (const d of new Set([...Object.keys(out.jjByDate), ...Object.keys(rem.jjByDate)])) {
+        const key = "jj:" + d;
+        const lv = localJJ[d], rv = rem.jjByDate[d];
+        const lt = (local.modified || {})[key] || 0, rt = (rem.modified || {})[key] || 0;
+        let v = lv && rv ? (rt > lt ? rv : lv) : (lv || rv);
+        if (v && isDeleted(key, Math.max(lv ? lt : 0, rv ? rt : 0))) v = null;
+        if (v) out.jjByDate[d] = v; else delete out.jjByDate[d];
+      }
+
+      // Metas e plano: vale o aparelho que alterou por último (empate: fica o deste aparelho)
+      const lm = local.modified || {}, rm = rem.modified || {};
+      if ((rm.goals || 0) > (lm.goals || 0)) out.goals = { ...out.goals, ...rem.goals };
+      if ((rm.plan || 0) > (lm.plan || 0)) { if (rem.plan) out.plan = rem.plan; else delete out.plan; }
+      else if (!out.plan && rem.plan && !lm.plan) out.plan = rem.plan;
+
+      const newIds = (field) => { const had = new Set((local[field] || []).map(r => r.id)); return out[field].filter(r => !had.has(r.id)).length; };
+      added.treinos = newIds("workoutHistory");
+      added.medidas = newIds("measurements");
+      added.fichas = newIds("workouts");
+      out.lastBackupAt = local.lastBackupAt || rem.lastBackupAt || null;
+      return { data: out, added };
+    }
+
+    function readBackupFile(e, onData) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        let parsed;
+        try {
+          parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== "object" || (!Array.isArray(parsed.workouts) && !Array.isArray(parsed.measurements) && !Array.isArray(parsed.workoutHistory))) throw new Error();
+        } catch {
+          return showToast("Arquivo JSON inválido.", "error");
+        }
+        try { await onData(parsed); }
+        catch { showToast("Não foi possível usar este backup.", "error"); }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function mergeBackupJSON(e) {
+      if (activeSession) { e.target.value = ""; return showToast("Finalize ou cancele o treino em andamento antes de mesclar.", "error"); }
+      readBackupFile(e, async (parsed) => {
+        const photos = Array.isArray(parsed.progressPhotos) ? parsed.progressPhotos : [];
+        delete parsed.progressPhotos;
+        delete parsed.exportedAt;
+        const { data, added } = mergeAppData(appData, parsed);
+        appData = data;
+        migratePlan();
+        saveData();
+        // Fotos: adiciona as que faltam e remove as apagadas no outro aparelho
+        await loadAllPhotos();
+        let newPhotos = 0;
+        for (const ph of photos) {
+          if (!ph || !ph.id || !ph.dataUrl || appData.deleted["ph:" + ph.id]) continue;
+          if (!photosCache.some(x => x.id === ph.id)) { await putPhoto(ph); newPhotos++; }
+        }
+        for (const ph of [...photosCache]) if (appData.deleted["ph:" + ph.id]) await removePhoto(ph.id);
+        await loadAllPhotos();
+        switchTab("hoje");
+        const parts = [];
+        if (added.treinos) parts.push(`${added.treinos} treino(s)`);
+        if (added.medidas) parts.push(`${added.medidas} avaliação(ões)`);
+        if (added.fichas) parts.push(`${added.fichas} ficha(s)`);
+        if (added.dias) parts.push(`${added.dias} dia(s) de hábitos`);
+        if (newPhotos) parts.push(`${newPhotos} foto(s)`);
+        showToast(parts.length ? `Mesclado! Novos: ${parts.join(", ")}.` : "Mesclado! Nada novo no arquivo.");
+      });
     }
 
     function importBackupJSON(e) {
