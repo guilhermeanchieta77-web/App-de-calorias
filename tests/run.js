@@ -61,6 +61,16 @@ function check(name, ok, extra = "") {
     const txt = await p.evaluate(d => { appData = normalizeData(getDemoData()); const r = buildReport(d); return reportText(r) + reportHTML(r); }, d);
     check(`relatório ${d} dias sem NaN/undefined/-0`, !/NaN|undefined|Infinity|-0,0|-0%/.test(txt));
   }
+  const pdf = await p.evaluate(() => {
+    appData = normalizeData(getDemoData());
+    return [7, 30, 90, 365].map(d => {
+      const bytes = reportPDF(buildReport(d));
+      let str = ""; for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+      const xref = Number((/startxref\n(\d+)/.exec(str) || [])[1]);
+      return { ok: str.startsWith("%PDF-1.4") && str.endsWith("%%EOF") && str.slice(xref, xref + 4) === "xref", pages: (str.match(/\/Type \/Page /g) || []).length, bad: /NaN|undefined|Infinity/.test(str) };
+    });
+  });
+  check("PDF gerado no app é válido (7, 30, 90 e 365 dias)", pdf.every(x => x.ok && x.pages >= 1 && !x.bad), JSON.stringify(pdf));
   const empty = await p.evaluate(() => { appData = normalizeData(getEmptyData()); const r = buildReport(30); return reportText(r) + reportHTML(r); });
   check("relatório vazio sem NaN/undefined", !/NaN|undefined|Infinity/.test(empty));
 

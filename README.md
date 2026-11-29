@@ -82,4 +82,4 @@ Faça backups periódicos. O app avisa quando o último backup tem mais de 14 di
 
 ## Atualizar o app
 
-Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v13"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.
+Depois de alterar o `index.html`, aumente o número da versão em `sw.js` (`const CACHE = "musgo-fit-v14"`) e envie para o GitHub. O app baixa a nova versão quando abre com internet. Feche e reabra para usá-la.

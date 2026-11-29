@@ -1419,7 +1419,7 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>13</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>14</strong></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
@@ -1923,8 +1923,9 @@
       </div>
       <div class="sheet-footer">
         <button class="btn btn-outline btn-sm" onclick="copyReport()">Copiar</button>
-        <button class="btn btn-soft btn-sm" onclick="downloadReport()">Baixar .txt</button>
-        <button class="btn btn-primary btn-sm" onclick="printReport()">Salvar PDF</button>
+        <button class="btn btn-soft btn-sm" onclick="downloadReport()">TXT</button>
+        <button class="btn btn-soft btn-sm" onclick="printReport()">Imprimir</button>
+        <button class="btn btn-primary btn-sm" onclick="savePDF()">Salvar PDF</button>
       </div>
     </div>
   </div>
@@ -5697,6 +5698,336 @@
         }
       } catch (err) { if (err && err.name === "AbortError") return; }
       exportBackupJSON(!!includePhotos);
+    }
+
+    /* =========================================================================
+       PDF GERADO NO PRÓPRIO APP (funciona no iPhone instalado, onde não há impressão)
+       Fontes padrão do PDF (Helvetica), texto em WinAnsi, sem bibliotecas externas.
+       ========================================================================= */
+    const PDF_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+    const PDF_HELVB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+    const PDF_SPECIAL = { "•": 0x95, "–": 0x96, "—": 0x97, "…": 0x85, "’": 0x92, "‘": 0x91, "“": 0x93, "”": 0x94 };
+    const PDF_REPLACE = { "→": "»", "−": "-", "≥": ">=", "≤": "<=", "↔": "<>", " ": " ", " ": " " };
+    // Converte para bytes WinAnsi (um caractere = um byte)
+    function pdfEnc(str) {
+      let out = "";
+      for (const ch of String(str ?? "")) {
+        const r = PDF_REPLACE[ch];
+        if (r !== undefined) { out += r; continue; }
+        const c = ch.codePointAt(0);
+        if (PDF_SPECIAL[ch]) out += String.fromCharCode(PDF_SPECIAL[ch]);
+        else if (c >= 32 && c <= 126) out += ch;
+        else if (c >= 160 && c <= 255) out += ch;
+      }
+      return out;
+    }
+    function pdfCharW(code, bold) {
+      const t = bold ? PDF_HELVB : PDF_HELV;
+      if (code >= 32 && code <= 126) return t[code - 32];
+      if (code === 0x95) return 350;
+      if (code === 0x85 || code === 0x97) return 1000;
+      if (code === 0xB0) return 400;
+      if (code === 0xD7) return 584;
+      if (code >= 0xC0) {
+        const base = String.fromCharCode(code).normalize("NFD").charCodeAt(0);
+        if (base >= 32 && base <= 126) return t[base - 32];
+      }
+      return 556;
+    }
+    function pdfTextW(s, size, bold) { let w = 0; for (let i = 0; i < s.length; i++) w += pdfCharW(s.charCodeAt(i), bold); return w * size / 1000; }
+    function pdfRGB(hex) { const n = parseInt(hex.slice(1), 16); return `${((n >> 16 & 255) / 255).toFixed(3)} ${((n >> 8 & 255) / 255).toFixed(3)} ${((n & 255) / 255).toFixed(3)}`; }
+    function pdfStr(s) { return "(" + s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)") + ")"; }
+
+    function PdfDoc() {
+      const W = 595.28, H = 841.89, M = 40, BOTTOM = H - 48;
+      const pages = [];
+      let cur = null;
+      const doc = { W, H, M, y: M, pages };
+      const n = v => Number(v.toFixed(2));
+      const Y = y => n(H - y);
+      doc.newPage = () => { cur = []; pages.push(cur); doc.y = M; };
+      doc.ensure = h => { if (!cur || doc.y + h > BOTTOM) { doc.newPage(); return true; } return false; };
+      doc.room = () => BOTTOM - doc.y;
+      doc.fit = (s, maxW, size, bold) => {
+        let t = pdfEnc(s);
+        if (pdfTextW(t, size, bold) <= maxW) return t;
+        while (t.length > 1 && pdfTextW(t + "\x85", size, bold) > maxW) t = t.slice(0, -1);
+        return t.trimEnd() + "\x85";
+      };
+      doc.wrap = (s, maxW, size, bold) => {
+        const words = pdfEnc(s).split(/\s+/).filter(Boolean);
+        const lines = []; let line = "";
+        words.forEach(wd => {
+          const tryL = line ? line + " " + wd : wd;
+          if (pdfTextW(tryL, size, bold) <= maxW || !line) line = tryL;
+          else { lines.push(line); line = wd; }
+        });
+        if (line) lines.push(line);
+        return lines;
+      };
+      // y = linha de base do texto
+      doc.text = (x, y, s, o = {}) => {
+        const size = o.size || 9, bold = !!o.bold;
+        const t = o.raw ? s : pdfEnc(s);
+        let xx = x;
+        if (o.align === "right") xx = x - pdfTextW(t, size, bold);
+        else if (o.align === "center") xx = x - pdfTextW(t, size, bold) / 2;
+        cur.push(`BT /${bold ? "F2" : "F1"} ${size} Tf ${pdfRGB(o.color || "#16221B")} rg ${n(xx)} ${Y(y)} Td ${pdfStr(t)} Tj ET`);
+      };
+      doc.rect = (x, y, w, h, fill, r = 0) => {
+        const c = pdfRGB(fill);
+        if (!r) { cur.push(`${c} rg ${n(x)} ${Y(y + h)} ${n(w)} ${n(h)} re f`); return; }
+        const k = 0.5523 * r, x2 = x + w, y2 = y + h;
+        cur.push(`${c} rg ${n(x + r)} ${Y(y)} m ${n(x2 - r)} ${Y(y)} l ${n(x2 - r + k)} ${Y(y)} ${n(x2)} ${Y(y + r - k)} ${n(x2)} ${Y(y + r)} c ${n(x2)} ${Y(y2 - r)} l ${n(x2)} ${Y(y2 - r + k)} ${n(x2 - r + k)} ${Y(y2)} ${n(x2 - r)} ${Y(y2)} c ${n(x + r)} ${Y(y2)} l ${n(x + r - k)} ${Y(y2)} ${n(x)} ${Y(y2 - r + k)} ${n(x)} ${Y(y2 - r)} c ${n(x)} ${Y(y + r)} l ${n(x)} ${Y(y + r - k)} ${n(x + r - k)} ${Y(y)} ${n(x + r)} ${Y(y)} c f`);
+      };
+      doc.line = (x1, y1, x2, y2, color = "#CBD6CB", w = 0.6, dash = null) => {
+        cur.push(`${pdfRGB(color)} RG ${w} w ${dash ? `[${dash}] 0 d` : "[] 0 d"} ${n(x1)} ${Y(y1)} m ${n(x2)} ${Y(y2)} l S`);
+      };
+      doc.poly = (pts, color, w = 1.6) => {
+        if (pts.length < 2) return;
+        cur.push(`${pdfRGB(color)} RG ${w} w [] 0 d 1 j ${pts.map((p, i) => `${n(p[0])} ${Y(p[1])} ${i ? "l" : "m"}`).join(" ")} S`);
+      };
+      doc.dot = (x, y, r, fill, stroke) => {
+        const k = 0.5523 * r;
+        cur.push(`${pdfRGB(fill)} rg ${pdfRGB(stroke)} RG 1.4 w [] 0 d ${n(x + r)} ${Y(y)} m ${n(x + r)} ${Y(y - k)} ${n(x + k)} ${Y(y - r)} ${n(x)} ${Y(y - r)} c ${n(x - k)} ${Y(y - r)} ${n(x - r)} ${Y(y - k)} ${n(x - r)} ${Y(y)} c ${n(x - r)} ${Y(y + k)} ${n(x - k)} ${Y(y + r)} ${n(x)} ${Y(y + r)} c ${n(x + k)} ${Y(y + r)} ${n(x + r)} ${Y(y + k)} ${n(x + r)} ${Y(y)} c B`);
+      };
+      doc.build = (footerLeft) => {
+        const total = pages.length;
+        pages.forEach((pg, i) => {
+          cur = pg;
+          doc.line(M, H - 34, W - M, H - 34, "#CBD6CB", 0.5);
+          doc.text(M, H - 22, footerLeft, { size: 7.5, color: "#6A7C70" });
+          doc.text(W - M, H - 22, `Página ${i + 1} de ${total}`, { size: 7.5, color: "#6A7C70", align: "right" });
+        });
+        const objs = [];
+        objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+        objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+        objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+        const kids = [];
+        pages.forEach((pg, i) => {
+          const pId = 5 + i * 2, cId = 6 + i * 2;
+          const stream = pg.join("\n");
+          objs[pId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cId} 0 R >>`;
+          objs[cId] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+          kids.push(`${pId} 0 R`);
+        });
+        objs[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${pages.length} >>`;
+        let out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+        const offs = [];
+        for (let i = 1; i < objs.length; i++) { offs[i] = out.length; out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+        const xref = out.length;
+        out += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join("");
+        out += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+        const bytes = new Uint8Array(out.length);
+        for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+        return bytes;
+      };
+      doc.newPage();
+      return doc;
+    }
+
+    function reportPDF(r) {
+      const d = PdfDoc();
+      const { W, M } = d;
+      const CW = W - 2 * M;
+      const C = { ink: "#16221B", dark: "#1F3A2A", mid: "#3A5F46", sage: "#5E8A6B", soft: "#EDF2EC", zebra: "#F5F8F4", muted: "#6A7C70", line: "#CBD6CB", good: "#247A4B", bad: "#C2413B", text2: "#435449" };
+      const g = appData.goals;
+      const b = r.body;
+      const weightGood = g.targetWeight && b && b.weight[1] != null ? (g.targetWeight < b.weight[1] ? "down" : "up") : null;
+      const dcol = (v, good, dec) => { const r0 = Number((v || 0).toFixed(dec)); return !good || !r0 ? C.ink : (good === "up") === (r0 > 0) ? C.good : C.bad; };
+      const cell = (t, color, bold) => ({ t, color, bold });
+
+      // Cabeçalho
+      d.text(M, d.y + 8, "XIETAZ FIT", { size: 8, bold: true, color: C.mid });
+      d.text(M, d.y + 28, "Relatório de desempenho", { size: 18, bold: true, color: C.dark });
+      d.text(W - M, d.y + 12, `${fmtDate(r.start)} a ${fmtDate(r.end)}`, { size: 9.5, bold: true, align: "right" });
+      d.text(W - M, d.y + 26, `${r.days} dias • gerado em ${new Date().toLocaleDateString("pt-BR")}`, { size: 8, color: C.text2, align: "right" });
+      d.line(M, d.y + 38, W - M, d.y + 38, C.dark, 2.2);
+      d.y += 52;
+
+      // Cartões
+      const dv = reportVolDelta(r);
+      const kpis = [
+        ["Treinos", String(r.sessions.length), `${fmtNum(r.perWeek, 1)}/semana • meta ${g.weeklyWorkouts || "—"}`, C.text2],
+        ["Volume", `${fmtNum(r.vol / 1000, 1)} t`, dv != null ? `${fmtSigned(dv, 0, "%")} vs. período anterior` : "sem período anterior", dv != null ? dcol(dv, "up", 0) : C.text2],
+        ["Recordes", String(r.prs.length), "exercícios com novo 1RM", C.text2],
+        ["Peso", b ? `${fmtNum(b.weight[1], 1)} kg` : "—", b && !b.single ? `${fmtSigned(b.weight[1] - b.weight[0], 1, " kg")} desde ${fmtDateShort(b.from)}` : b ? "uma avaliação no período" : "sem avaliações", b && !b.single ? dcol(b.weight[1] - b.weight[0], weightGood, 1) : C.text2],
+        ["Cintura", b && b.waist[1] != null ? `${fmtNum(b.waist[1], 1)} cm` : "—", b && !b.single && b.waist[0] != null && b.waist[1] != null ? `${fmtSigned(b.waist[1] - b.waist[0], 1, " cm")} no período` : "—", b && !b.single && b.waist[0] != null && b.waist[1] != null ? dcol(b.waist[1] - b.waist[0], "down", 1) : C.text2],
+        ["% Gordura", b && b.bf[1] != null ? `${fmtNum(b.bf[1], 1)}%` : "—", b && !b.single && b.bf[0] != null && b.bf[1] != null ? `${fmtSigned(b.bf[1] - b.bf[0], 1, " p.p.")} no período` : "estimativa", b && !b.single && b.bf[0] != null && b.bf[1] != null ? dcol(b.bf[1] - b.bf[0], "down", 1) : C.text2]
+      ];
+      const kw = (CW - 16) / 3, kh = 54;
+      kpis.forEach((k, i) => {
+        const x = M + (i % 3) * (kw + 8), y = d.y + Math.floor(i / 3) * (kh + 8);
+        d.rect(x, y, kw, kh, C.soft, 6);
+        d.text(x + 10, y + 15, k[0].toUpperCase(), { size: 7, bold: true, color: C.muted });
+        d.text(x + 10, y + 34, k[1], { size: 15, bold: true, color: C.dark });
+        d.text(x + 10, y + 47, d.fit(k[2], kw - 20, 7.5, false), { size: 7.5, color: k[3], raw: true });
+      });
+      d.y += 2 * kh + 8 + 14;
+
+      const section = (title, small) => {
+        d.ensure(60);
+        d.text(M, d.y + 11, title, { size: 11.5, bold: true, color: C.dark });
+        if (small) d.text(M + pdfTextW(pdfEnc(title), 11.5, true) + 6, d.y + 11, small, { size: 8, color: C.muted });
+        d.line(M, d.y + 16, W - M, d.y + 16, C.line, 0.7);
+        d.y += 26;
+      };
+      const para = (s, o = {}) => {
+        const size = o.size || 9, lh = size * 1.35;
+        d.wrap(s, CW, size, !!o.bold).forEach(l => { d.ensure(lh); d.text(M, d.y + size, l, { size, color: o.color || C.text2, raw: true, bold: o.bold }); d.y += lh; });
+        d.y += o.after ?? 4;
+      };
+      const table = (cols, rows) => {
+        const ws = cols.map(c => c.w * CW);
+        const head = () => {
+          let x = M;
+          cols.forEach((c, i) => { d.text(c.align === "right" ? x + ws[i] - 4 : x + 4, d.y + 10, d.fit(c.h.toUpperCase(), ws[i] - 8, 6.8, true), { size: 6.8, bold: true, color: C.muted, align: c.align === "right" ? "right" : "left", raw: true }); x += ws[i]; });
+          d.line(M, d.y + 15, W - M, d.y + 15, C.line, 0.6);
+          d.y += 17;
+        };
+        head();
+        rows.forEach((row, ri) => {
+          if (d.ensure(15)) head();
+          if (ri % 2) d.rect(M, d.y, CW, 15, C.zebra);
+          let x = M;
+          row.forEach((c, i) => {
+            const o = typeof c === "object" && c ? c : { t: c };
+            const al = cols[i].align === "right";
+            if (o.bar != null) d.rect(x + 4, d.y + 5, Math.max(1, (ws[i] - 8) * o.bar), 5, C.sage, 2.5);
+            else d.text(al ? x + ws[i] - 4 : x + 4, d.y + 10.5, d.fit(o.t ?? "—", ws[i] - 8, 8.3, !!o.bold), { size: 8.3, bold: !!o.bold, color: o.color || C.ink, align: al ? "right" : "left", raw: true });
+            x += ws[i];
+          });
+          d.y += 15;
+        });
+        d.y += 6;
+      };
+      const bars = (items, fmt, title) => {
+        const h = 110;
+        d.ensure(h + 18);
+        d.text(M, d.y + 8, title, { size: 8, bold: true, color: C.text2 });
+        const top = d.y + 22, base = d.y + h - 14;
+        const max = Math.max(1, ...items.map(i => i.value));
+        const bw = CW / items.length, every = items.length > 8 ? 2 : 1;
+        d.line(M, base, W - M, base, C.line, 0.6);
+        items.forEach((it, i) => {
+          const bh = it.value > 0 ? Math.max(1.5, it.value / max * (base - top - 4)) : 0;
+          const x = M + i * bw + bw * 0.2, w = bw * 0.6;
+          if (bh) { d.rect(x, base - bh, w, bh, C.mid, Math.min(2.5, w / 2)); d.text(x + w / 2, base - bh - 4, fmt(it.value), { size: 7, bold: true, color: C.dark, align: "center" }); }
+          if (i % every === 0 || i === items.length - 1) d.text(x + w / 2, base + 10, it.label, { size: 7, color: C.muted, align: "center" });
+        });
+        d.y += h + 6;
+      };
+      const lineChart = (x0, w, h, pts, title, dec = 1) => {
+        const P = pts.filter(p => p.v != null && isFinite(p.v));
+        d.text(x0, d.y + 8, title, { size: 8, bold: true, color: C.text2 });
+        if (P.length < 2) return;
+        const top = d.y + 18, base = d.y + h - 14, pl = x0 + 30, pr = x0 + w - 6;
+        const t0 = isoToDate(P[0].date).getTime(), t1 = isoToDate(P[P.length - 1].date).getTime();
+        let lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
+        const pad = Math.max((hi - lo) * 0.15, 0.5);
+        const X = t => pl + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (pr - pl);
+        const Yv = v => top + (1 - (v - (lo - pad)) / ((hi + pad) - (lo - pad))) * (base - top);
+        [lo, hi].forEach(v => { d.line(pl, Yv(v), pr, Yv(v), "#E2E8E1", 0.5, "2 2"); d.text(pl - 4, Yv(v) + 2.5, fmtNum(v, dec), { size: 6.8, color: C.muted, align: "right" }); });
+        const xy = P.map(p => [X(isoToDate(p.date).getTime()), Yv(p.v)]);
+        d.poly(xy, C.mid, 1.6);
+        xy.forEach(p => d.dot(p[0], p[1], 2.2, "#FFFFFF", C.mid));
+        d.text(xy[0][0], base + 10, fmtDateShort(P[0].date), { size: 6.8, color: C.muted });
+        d.text(xy[xy.length - 1][0], base + 10, fmtDateShort(P[P.length - 1].date), { size: 6.8, color: C.muted, align: "right" });
+      };
+
+      // Treinos
+      section("Treinos");
+      para(`${plural(r.sessions.length, "sessão", "sessões")} • ${r.minutes} min no total${r.sessions.length ? ` (média ${Math.round(r.minutes / r.sessions.length)} min)` : ""} • ${fmtNum(r.vol)} kg de volume • ${r.sets} séries de trabalho${r.jj.total ? ` • jiu-jitsu: ${r.jj.total} (${r.jj.forte} forte, ${r.jj.normal} normal, ${r.jj.leve} leve)` : ""}`);
+      if (r.sessions.length) {
+        const big = Math.max(...r.volSeries.map(x => x.value)) >= 10000;
+        bars(r.volSeries, v => big ? fmtNum(v / 1000, 1) + " t" : fmtNum(v), `Volume por ${r.days > 90 ? "mês" : r.days <= 7 ? "dia" : "semana"} (kg)`);
+        const ms = Object.entries(r.muscles).filter(([, x]) => x > 0).sort((a, b2) => b2[1] - a[1]);
+        const maxS = Math.max(1, ...ms.map(([, x]) => x));
+        if (ms.length) table([{ h: "Grupo muscular", w: 0.26 }, { h: "Séries", w: 0.12, align: "right" }, { h: "Por semana", w: 0.14, align: "right" }, { h: "Zona (média semanal)", w: 0.26 }, { h: "", w: 0.22 }],
+          ms.map(([m, x]) => { const pw = x / Math.max(1, r.days / 7); const z = volumeZone(m, pw); return [m, fmtNum(x, x % 1 ? 1 : 0), fmtNum(pw, 1), z.key === "na" ? "—" : z.label, { bar: x / maxS }]; }));
+      } else para("Nenhuma sessão no período.", { color: C.muted });
+
+      // Cardio
+      const ct = Object.entries(r.cardio || {});
+      if (ct.length) {
+        section("Corrida & cardio", "Samsung Health");
+        table([{ h: "Atividade", w: 0.22 }, { h: "Sessões", w: 0.12, align: "right" }, { h: "Distância", w: 0.16, align: "right" }, { h: "Tempo", w: 0.15, align: "right" }, { h: "Ritmo médio", w: 0.18, align: "right" }, { h: "FC média", w: 0.17, align: "right" }],
+          ct.map(([t, x]) => [CARDIO_LABEL[t] || t, String(x.n), `${fmtNum(x.km, 1)} km`, `${Math.round(x.min)} min`, x.kmD ? fmtPace(x.minD / x.kmD) : "—", x.hrN ? `${Math.round(x.hrS / x.hrN)} bpm` : "—"]));
+      }
+
+      // Recordes
+      section("Recordes", "1RM estimado");
+      if (r.prs.length) table([{ h: "Data", w: 0.1 }, { h: "Exercício", w: 0.38 }, { h: "Série", w: 0.17, align: "right" }, { h: "1RM", w: 0.15, align: "right" }, { h: "Ganho no período", w: 0.2, align: "right" }],
+        r.prs.map(p => [fmtDateShort(p.date), p.name + (p.count > 1 ? ` (${p.count}x)` : ""), p.txt, `${fmtNum(p.rm, 1)} kg`, cell(fmtSigned(p.gain, 1, " kg"), C.good, true)]));
+      else para("Nenhum recorde no período (conta quando o 1RM estimado supera o melhor anterior em pelo menos 1 kg e 1%).", { color: C.muted });
+
+      // Força por exercício
+      if (r.strength.length) {
+        section("Força por exercício", "1RM estimado");
+        table([{ h: "Exercício", w: 0.36 }, { h: "Sessões", w: 0.1, align: "right" }, { h: "Início", w: 0.12, align: "right" }, { h: "Última", w: 0.12, align: "right" }, { h: "Variação", w: 0.12, align: "right" }, { h: "Tendência", w: 0.18 }],
+          r.strength.map(x => [x.name, String(x.n), fmtNum(x.first, 1), fmtNum(x.last, 1), x.pct != null ? cell(fmtSigned(x.pct, 1, "%"), dcol(x.pct, "up", 1), true) : "—",
+            cell(TREND_INFO[x.trend].label, x.trend === "queda" ? C.bad : x.trend === "estagnado" ? "#9A6514" : x.trend === "evoluindo" ? C.good : C.text2)]));
+      }
+
+      // Etapas do plano
+      if (r.planRows.length) {
+        section(`Plano: ${appData.plan.name}`, "resultados por etapa");
+        table([{ h: "Etapa", w: 0.34 }, { h: "Treinos", w: 0.11, align: "right" }, { h: "Séries", w: 0.11, align: "right" }, { h: "RIR médio", w: 0.14, align: "right" }, { h: "Força", w: 0.14, align: "right" }, { h: "Peso", w: 0.16, align: "right" }],
+          r.planRows.map(x => [x.ph.title, String(x.n), String(x.sets), x.avgRir != null ? fmtNum(x.avgRir, 1) : "—", x.strength != null ? cell(fmtSigned(x.strength, 1, "%"), dcol(x.strength, "up", 1), true) : "—", x.weight != null ? `${fmtNum(x.weight, 1)} kg` : "—"]));
+      }
+
+      // Corpo
+      section("Corpo");
+      if (b) {
+        const row = (l, i, dec, u, good, du = u) => {
+          const a = b[i][0], z = b[i][1];
+          if (a == null && z == null) return null;
+          return [l, a != null ? fmtNum(a, dec) + u : "—", z != null ? fmtNum(z, dec) + u : "—", a != null && z != null ? cell(fmtSigned(z - a, dec, du), dcol(z - a, good, dec), true) : "—"];
+        };
+        table([{ h: "Medida", w: 0.34 }, { h: b.single ? "—" : fmtDate(b.from), w: 0.22, align: "right" }, { h: fmtDate(b.to), w: 0.22, align: "right" }, { h: "Variação", w: 0.22, align: "right" }],
+          [row("Peso", "weight", 1, " kg", weightGood), row("Cintura", "waist", 1, " cm", "down"), row("% Gordura", "bf", 1, "%", "down", " p.p."), row("Massa magra", "lean", 1, " kg", "up"), row("Massa gorda", "fat", 1, " kg", "down")].filter(Boolean));
+        const hasW = r.bodySeries.filter(m => m.weight).length >= 2, hasC = r.bodySeries.filter(m => m.waist).length >= 2;
+        if (hasW || hasC) {
+          d.ensure(104);
+          const half = (CW - 16) / 2;
+          if (hasW) lineChart(M, hasC ? half : CW, 96, r.bodySeries.map(m => ({ date: m.date, v: m.weight })), "Peso (kg)");
+          if (hasC) lineChart(hasW ? M + half + 16 : M, hasW ? half : CW, 96, r.bodySeries.map(m => ({ date: m.date, v: m.waist })), "Cintura (cm)");
+          d.y += 102;
+        }
+        if (b.single) para("Só há uma avaliação até o fim do período. Registre outra para ver a variação.", { size: 8, color: C.muted });
+      } else para("Sem avaliações completas no período.", { color: C.muted });
+      if (r.weightAvg) para(`Pesagens diárias (média de 7 dias): ${fmtNum(r.weightAvg[0], 1)} » ${fmtNum(r.weightAvg[1], 1)} kg (${fmtSigned(r.weightAvg[1] - r.weightAvg[0], 1, " kg")}).`);
+
+      // Hábitos
+      section("Hábitos");
+      table([{ h: "Hábito", w: 0.2 }, { h: "Meta", w: 0.2, align: "right" }, { h: "Média", w: 0.18, align: "right" }, { h: "Registrado", w: 0.2, align: "right" }, { h: "Na meta", w: 0.22, align: "right" }],
+        Object.entries(r.habits).map(([k, h]) => { const [nm, u, dec] = HABIT_META[k]; return [nm, h.goal ? (k === "calories" ? "até " : "") + fmtNum(h.goal, dec) + " " + u : "—", h.n ? fmtNum(h.avg, dec) + " " + u : "—", `${h.n} de ${r.days} dias`, h.n ? `${h.hit} (${Math.round(h.hit / h.n * 100)}%)` : "—"]; }));
+      para("Média calculada só nos dias com registro. Calorias contam como \"na meta\" até 5% acima do alvo.", { size: 7.5, color: C.muted });
+
+      // Sessões
+      if (r.sessions.length) {
+        section("Sessões");
+        table([{ h: "Data", w: 0.14 }, { h: "Treino", w: 0.5 }, { h: "Duração", w: 0.16, align: "right" }, { h: "Volume", w: 0.2, align: "right" }],
+          r.sessions.map(h => [fmtDateShort(h.date), h.workoutName, `${h.durationMin || 0} min`, `${fmtNum(sessionVolume(h))} kg`]));
+      }
+      para("% de gordura (fórmula da Marinha americana ou valor informado) e 1RM (média de Epley e Brzycki, até 12 reps) são estimativas.", { size: 7.5, color: C.muted });
+      return d.build(`Xietaz Fit • Relatório de ${r.days} dias • ${fmtDate(r.start)} a ${fmtDate(r.end)}`);
+    }
+
+    async function savePDF() {
+      const r = buildReport(Number(reportPeriod));
+      let bytes;
+      try { bytes = reportPDF(r); } catch (err) { console.error(err); return showToast("Não foi possível gerar o PDF.", "error"); }
+      const name = `xietaz-fit-relatorio-${reportPeriod}d-${todayISO()}.pdf`;
+      const file = new File([bytes], name, { type: "application/pdf" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Relatório Xietaz Fit" });
+          return;
+        }
+      } catch (err) { if (err && err.name === "AbortError") return; }
+      downloadFile(name, file, "application/pdf");
+      showToast("PDF baixado!");
     }
 
     /* ---------- Relatórios ---------- */
