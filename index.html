@@ -1013,6 +1013,23 @@
         </button>
       </div>
 
+      <!-- Orientação do dia + jiu-jitsu -->
+      <div class="card stack" id="today-guide-card">
+        <div class="row-between wrap">
+          <div>
+            <h3 class="card-title">Hoje</h3>
+            <p class="card-sub" id="today-guide-sub">Sequência A → B → C, sem dia fixo</p>
+          </div>
+          <span class="badge badge-musgo" id="today-guide-badge">—</span>
+        </div>
+        <div id="today-guide-text" style="font-size:13px; color:var(--text-soft);"></div>
+        <div class="row wrap" style="gap:6px;">
+          <button class="chip" id="jj-today-btn" onclick="toggleJJ(todayISO())">🥋 Jiu-jitsu hoje</button>
+          <button class="chip" id="jj-yesterday-btn" onclick="toggleJJ(daysAgoISO(1))">🥋 Ontem</button>
+        </div>
+        <div class="row wrap" style="gap:4px;" id="last7-strip"></div>
+      </div>
+
       <!-- Grid de 4 KPIs Principais -->
       <div class="grid-2 grid-4-md" id="today-kpis-grid"></div>
 
@@ -2053,6 +2070,7 @@
       d.goals = { ...base.goals, ...((parsed && parsed.goals) || {}) };
       ["workouts", "workoutHistory", "measurements"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
       if (!d.habitsByDate || typeof d.habitsByDate !== "object") d.habitsByDate = {};
+      if (!Array.isArray(d.jjLog)) d.jjLog = [];
       d.workoutHistory.forEach(h => {
         if (!Array.isArray(h.exercises)) h.exercises = [];
         h.exercises.forEach(e => {
@@ -2610,7 +2628,7 @@
       renderBackupAlert();
 
       const pst = planStatus();
-      if (pst && !pst.done) document.getElementById("hero-greeting").textContent = `Semana ${pst.week} • ${pst.phase ? pst.phase.title.replace(/^.*• /, "") : "Plano"}`;
+      if (pst && !pst.done) document.getElementById("hero-greeting").textContent = `${pst.unit} ${pst.week} • ${pst.phase ? pst.phase.title.replace(/^.*• /, "") : "Plano"}`;
       else document.getElementById("hero-greeting").textContent = "Pronto para evoluir";
       const nextW = getSuggestedWorkout();
       document.getElementById("btn-start-next-workout").textContent = nextW ? `▶ Iniciar ${nextW.name}` : "Criar Primeira Ficha";
@@ -2654,6 +2672,7 @@
 
       renderHabits();
       renderHabitChart();
+      renderTodayGuide();
     }
 
     function renderBackupAlert() {
@@ -4130,7 +4149,7 @@
       const vols = Object.values(byDay).filter(v => v > 0).sort((a, b) => a - b);
       const q = p => vols.length ? vols[Math.floor((vols.length - 1) * p)] : 0;
       const t1 = q(0.33), t2 = q(0.66);
-      let html = "", days = 0, active = 0;
+      let html = "", days = 0, active = 0, jjOnly = 0;
       for (let i = 0; i < nWeeks * 7; i++) {
         const iso = addDaysISO(start, i);
         if (iso > today) { html += `<div class="heat-cell future"></div>`; continue; }
@@ -4138,12 +4157,15 @@
         const v = byDay[iso];
         let cls = "";
         if (v !== undefined) { active++; cls = v > t2 ? "l3" : v > t1 ? "l2" : "l1"; }
-        html += `<div class="heat-cell ${cls}" title="${fmtDate(iso)}${v !== undefined ? ` • ${fmtNum(v)} kg` : ""}"></div>`;
+        const jj = isJJ(iso);
+        if (jj && v === undefined) { jjOnly++; }
+        html += `<div class="heat-cell ${cls}" style="${jj ? "box-shadow: inset 0 0 0 2px var(--amber);" : ""}" title="${fmtDate(iso)}${v !== undefined ? ` • ${fmtNum(v)} kg` : ""}${jj ? " • jiu-jitsu" : ""}"></div>`;
       }
       document.getElementById("heatmap-grid").innerHTML = html;
       const perWeek = active / (days / 7);
       document.getElementById("heatmap-badge").textContent = `${fmtNum(perWeek, 1)} treinos/sem`;
-      document.getElementById("heatmap-sub").textContent = `Últimas ${nWeeks} semanas • ${active} dias treinados • cor = volume do dia`;
+      const jjTotal = (appData.jjLog || []).filter(d => d >= start).length;
+      document.getElementById("heatmap-sub").textContent = `Últimas ${nWeeks} semanas • ${active} dias de musculação • ${jjTotal} de jiu-jitsu (borda laranja)`;
     }
 
     /* ---------- Evolução por exercício ---------- */
@@ -4359,6 +4381,7 @@
       L.push("");
       L.push("== TREINOS ==");
       L.push(`Sessões: ${r.sessions.length} (${fmtNum(r.perWeek, 1)} por semana; meta ${appData.goals.weeklyWorkouts || "—"})`);
+      L.push(`Jiu-jitsu: ${(appData.jjLog || []).filter(d => d >= r.start && d <= r.end).length} treino(s) registrados`);
       L.push(`Tempo total: ${r.minutes} min${r.sessions.length ? ` (média ${Math.round(r.minutes / r.sessions.length)} min/sessão)` : ""}`);
       L.push(`Volume total: ${fmtNum(r.vol)} kg${r.prevVol > 0 ? ` (período anterior: ${fmtNum(r.prevVol)} kg)` : ""}`);
       L.push(`Séries válidas: ${r.sets}`);
@@ -4446,10 +4469,10 @@
           rows.push([m.date, m.sex, m.weight, m.height, m.neck, m.waist, m.hip, m.chest, m.armR, m.armL, m.thighR, m.thighL, m.calf, r(c.bf), c.bfSource, r(c.leanMass), r(c.ffmi), r(c.bmi), r(c.whtr), r(c.tmb), r(c.tdee)]);
         });
       } else {
-        rows.push(["data", "agua_l", "proteina_g", "calorias_kcal", "sono_h"]);
-        Object.keys(appData.habitsByDate || {}).sort().forEach(d => {
-          const h = appData.habitsByDate[d];
-          rows.push([d, h.water, h.protein, h.calories, h.sleep]);
+        rows.push(["data", "agua_l", "proteina_g", "calorias_kcal", "sono_h", "jiu_jitsu"]);
+        [...new Set([...Object.keys(appData.habitsByDate || {}), ...(appData.jjLog || [])])].sort().forEach(d => {
+          const h = appData.habitsByDate[d] || {};
+          rows.push([d, h.water, h.protein, h.calories, h.sleep, isJJ(d) ? 1 : 0]);
         });
       }
       if (rows.length < 2) return showToast("Nada para exportar ainda.", "error");
@@ -4479,18 +4502,46 @@
        ========================================================================= */
     // Cargas iniciais calculadas a partir das referências informadas (8–12 reps com 1–2 reps sobrando).
     // Halteres: carga POR HALTER. Supino/Stiff/Smith com barra: carga TOTAL (barra incluída).
+    // Plano flexível: avança por CICLOS (A+B+C concluídos), não por dia da semana
+    const PLAN_JJ_CUT = {
+      name: "Perda de gordura • 12 ciclos",
+      mode: "cycles",
+      version: 2,
+      weeks: 12,
+      phases: [
+        { from: 1, to: 3, title: "Fase 1 • Base", detail: "Use as cargas iniciais e deixe 2–3 reps sobrando (RIR 2–3). Foque em técnica e descida em 2–3 s. Cardio: 2x 25–30 min de esteira inclinada por semana + 7–8 mil passos/dia." },
+        { from: 4, to: 4, title: "Ciclo 4 • Deload", detail: "Mesmas cargas com metade das séries (arredonde para cima), RIR 4. Jiu-jitsu mais técnico. Cardio igual." },
+        { from: 5, to: 7, title: "Fase 2 • Progressão", detail: "RIR 1–2. Siga as sugestões do app: ao atingir o topo da faixa em todas as séries, suba a carga. Cardio: 2x 30–35 min por semana + 8–9 mil passos/dia." },
+        { from: 8, to: 8, title: "Ciclo 8 • Deload + avaliação", detail: "Metade das séries, RIR 4. Faça avaliação corporal e fotos no mesmo horário, em jejum." },
+        { from: 9, to: 11, title: "Fase 3 • Intensificação", detail: "Compostos com RIR 1. Isolados: última série até perto da falha. Cardio: 3x 30–40 min por semana ou 2x + 10 mil passos/dia." },
+        { from: 12, to: 12, title: "Ciclo 12 • Deload + reavaliação", detail: "Metade das séries. Reavalie peso, cintura e fotos. Se ainda não chegou a 92 kg, reinicie o plano (as sugestões de carga já partem do histórico)." }
+      ],
+      rules: [
+        "Sem dia fixo: faça sempre a PRÓXIMA ficha da sequência A → B → C. Perdeu um dia? Não pula nem repete: continua de onde parou.",
+        "1 ciclo = A + B + C. O ideal é fechar um ciclo em 7–9 dias. Se levar mais, tudo bem: a fase só avança quando o ciclo fecha.",
+        "Mínimo: 2 sessões de musculação por semana. Se só der 2, não compense fazendo dois treinos no mesmo dia; siga a sequência na semana seguinte.",
+        "No máximo 2 dias seguidos de musculação. Contando o jiu-jitsu, depois de 3 dias seguidos de treino, descanse ou faça só a ficha D.",
+        "Jiu-jitsu e musculação no mesmo dia: se der, separe por 6 h ou mais. Em sequência, faça o tatame primeiro e tire 1 série de cada exercício.",
+        "Se a próxima for B (pernas) e você tiver jiu-jitsu no dia seguinte, faça B mesmo assim, mas mais leve: RIR 3 e 1 série a menos no búlgaro e no stiff.",
+        "Mais de 7 dias sem musculação: no primeiro treino de volta, use RIR 3 e não tente subir carga.",
+        "Dieta: ~2.600 kcal/dia e ~190 g de proteína. Ritmo esperado: 0,5–0,9 kg por semana. Perda abaixo de 0,4 kg/sem por 2 semanas: tire 150–200 kcal ou some 2 mil passos/dia. Acima de 1 kg/sem: acrescente 150–200 kcal.",
+        "Lombar: antes de B e C, faça 1 série de curl-up, bird dog e prancha lateral (5 min). Em dia de lombar travada, troque Stiff e Smith por Mesa Flexora, Elevação Pélvica e Leg Press com amplitude curta. Dor que irradia para a perna ou formigamento: procure um médico ou fisioterapeuta.",
+        "Aquecimento: 5 min de esteira + 1–2 séries leves do primeiro exercício (marque como W)."
+      ]
+    };
+
     const PRESETS = [
       {
         id: "jj_cut_3x",
         name: "Jiu-jitsu • Perda de gordura (3x/semana)",
-        summary: "3 treinos de 50–60 min (superior, inferior e corpo inteiro) + 1 sessão opcional de cardio e lombar. Pensado para quem treina jiu-jitsu 2x/semana e tem lombar sensível: pouca carga axial, muito trabalho de pegada, costas, quadril e core anti-rotação.",
+        summary: "Sequência A → B → C de 50–60 min, sem dia fixo (o plano avança por ciclos), + 1 sessão opcional de cardio e lombar. Pensado para quem treina jiu-jitsu 2x/semana e tem lombar sensível: pouca carga axial, muito trabalho de pegada, costas, quadril e core anti-rotação.",
         goals: {
           weeklyWorkouts: 3, targetWeight: 92, targetBodyFat: null, sex: "male", height: 186, age: 27,
           activityFactor: 1.55, calories: 2600, protein: 190, water: 3.5, sleep: 8
         },
         workouts: [
           {
-            id: "jj_a", name: "A — Superior (terça)", description: "Empurrar e puxar, ombros e pegada • ~55 min",
+            id: "jj_a", name: "A — Superior", description: "Empurrar e puxar, ombros e pegada • ~55 min",
             exercises: [
               { name: "Supino Reto Barra", muscle: "Peito", repRange: "6-8", compound: true, sets: 4, weight: 85, rest: 150, cue: "Carga total com a barra (20 kg + 32,5 por lado). Escápulas presas no banco, pés firmes, sem arquear demais a lombar." },
               { name: "Puxada Frontal Aberta", muscle: "Costas", repRange: "8-10", compound: true, sets: 4, weight: 65, rest: 120, cue: "Peito alto, puxe com os cotovelos até a barra passar o queixo. Sem jogar o tronco para trás." },
@@ -4503,7 +4554,7 @@
             ]
           },
           {
-            id: "jj_b", name: "B — Inferior & Core (quinta)", description: "Pernas sem carga na coluna, posterior e core • ~55 min",
+            id: "jj_b", name: "B — Inferior & Core", description: "Pernas sem carga na coluna, posterior e core • ~55 min",
             exercises: [
               { name: "Leg Press 45°", muscle: "Pernas", repRange: "8-12", compound: true, sets: 4, weight: 160, rest: 120, cue: "Desça só até antes do quadril descolar do banco. Se a lombar arredondar, reduza a amplitude." },
               { name: "Agachamento Búlgaro Halteres", muscle: "Pernas", repRange: "8-10", compound: true, sets: 3, weight: 14, rest: 90, cue: "Por halter, reps por perna. Tronco levemente inclinado, joelho alinhado ao pé. Ótimo para base e explosão no tatame." },
@@ -4515,7 +4566,7 @@
             ]
           },
           {
-            id: "jj_c", name: "C — Corpo Inteiro (sábado)", description: "Força geral, quadril e pegada • ~55 min",
+            id: "jj_c", name: "C — Corpo Inteiro", description: "Força geral, quadril e pegada • ~55 min",
             exercises: [
               { name: "Agachamento no Smith", muscle: "Pernas", repRange: "6-8", compound: true, sets: 3, weight: 80, rest: 150, cue: "Carga total. Pés um pouco à frente da barra, coluna neutra. Lombar travada no dia: troque por leg press." },
               { name: "Supino Inclinado Halteres", muscle: "Peito", repRange: "8-10", compound: true, sets: 3, weight: 28, rest: 90, cue: "Por halter. Inclinação de 30°. Ajuste a carga no primeiro treino." },
@@ -4528,7 +4579,7 @@
             ]
           },
           {
-            id: "jj_d", name: "D — Cardio & Lombar (opcional)", description: "Sexta ou dia livre • ~45 min • fora da rotação", optional: true,
+            id: "jj_d", name: "D — Cardio & Lombar (opcional)", description: "Dia livre ou sem jiu-jitsu • ~45 min • fora da sequência", optional: true,
             exercises: [
               { name: "Curl-up de McGill", muscle: "Core", repRange: "8-10", compound: false, sets: 3, weight: 0, rest: 30, cue: "Uma perna dobrada, mãos sob a lombar. Levante só a cabeça e os ombros e segure 8–10 s." },
               { name: "Bird Dog", muscle: "Core", repRange: "8-10", compound: false, sets: 3, weight: 0, rest: 30, cue: "Reps por lado, segure 8 s cada. Quadril parado." },
@@ -4537,30 +4588,7 @@
             ]
           }
         ],
-        plan: {
-          name: "Perda de gordura • 12 semanas",
-          weeks: 12,
-          phases: [
-            { from: 1, to: 3, title: "Fase 1 • Base", detail: "Use as cargas iniciais e deixe 2–3 reps sobrando (RIR 2–3). Foque em técnica e ritmo de 2–3 s na descida. Cardio: 2x 25–30 min de esteira inclinada + 7–8 mil passos/dia." },
-            { from: 4, to: 4, title: "Semana 4 • Deload", detail: "Mesmas cargas com metade das séries (arredonde para cima), RIR 4. Mantenha o jiu-jitsu mais técnico. Cardio igual." },
-            { from: 5, to: 7, title: "Fase 2 • Progressão", detail: "RIR 1–2. Siga as sugestões do app: ao atingir o topo da faixa em todas as séries, suba a carga. Cardio: 2x 30–35 min + 8–9 mil passos/dia." },
-            { from: 8, to: 8, title: "Semana 8 • Deload + avaliação", detail: "Metade das séries, RIR 4. Faça avaliação corporal e fotos no mesmo horário, em jejum." },
-            { from: 9, to: 11, title: "Fase 3 • Intensificação", detail: "Compostos com RIR 1. Isolados: última série até perto da falha. Cardio: 3x 30–40 min ou 2x + 10 mil passos/dia." },
-            { from: 12, to: 12, title: "Semana 12 • Deload + reavaliação", detail: "Metade das séries. Reavalie peso, cintura e fotos. Se ainda não chegou a 92 kg, reinicie o plano com as novas cargas (as sugestões do app já partem do histórico)." }
-          ],
-          schedule: [
-            ["Seg", "Jiu-jitsu"], ["Ter", "Treino A"], ["Qua", "Jiu-jitsu"], ["Qui", "Treino B"],
-            ["Sex", "D opcional"], ["Sáb", "Treino C"], ["Dom", "Descanso"]
-          ],
-          rules: [
-            "Dieta: ~2.600 kcal/dia e ~190 g de proteína (cerca de 2 g por kg do peso alvo). Ritmo esperado: 0,5–0,9 kg por semana; 100 → 92 kg em cerca de 10–16 semanas.",
-            "Ajuste pela balança: pese-se 3–4 manhãs por semana e olhe a tendência no app. Perda abaixo de 0,4 kg/sem por 2 semanas: tire 150–200 kcal ou some 2 mil passos/dia. Acima de 1 kg/sem: acrescente 150–200 kcal.",
-            "Jiu-jitsu e musculação no mesmo dia: se der, separe por 6 h ou mais. Se fizer em sequência, faça o tatame primeiro e tire 1 série de cada exercício da ficha.",
-            "Lombar: antes dos treinos B e C, faça 1 série de curl-up, bird dog e prancha lateral (5 min). Em dia de lombar travada, troque Stiff e Agachamento no Smith por Mesa Flexora, Elevação Pélvica e Leg Press com amplitude curta. Dor que irradia para a perna, formigamento ou travamentos frequentes: procure um médico ou fisioterapeuta.",
-            "Faltou um treino? Siga a rotação (o app sugere a próxima ficha). Não acumule dois treinos de pernas antes do tatame.",
-            "Aquecimento: 5 min de esteira + 1–2 séries leves do primeiro exercício (marque como W no app, elas não contam no volume)."
-          ]
-        }
+        plan: PLAN_JJ_CUT
       }
     ];
 
@@ -4582,10 +4610,10 @@
       const p = PRESETS.find(x => x.id === id);
       if (!p) return;
       const hasW = appData.workouts.length > 0;
-      openConfirm("Carregar plano?", `${hasW ? "Suas fichas atuais serão substituídas pelas fichas do plano. " : ""}As metas serão atualizadas e o plano começa nesta semana. Histórico, medidas e fotos são mantidos.`, () => {
+      openConfirm("Carregar plano?", `${hasW ? "Suas fichas atuais serão substituídas pelas fichas do plano. " : ""}As metas serão atualizadas e o plano começa hoje. Histórico, medidas e fotos são mantidos.`, () => {
         appData.workouts = JSON.parse(JSON.stringify(p.workouts));
         appData.goals = { ...appData.goals, ...p.goals };
-        appData.plan = { ...JSON.parse(JSON.stringify(p.plan)), presetId: p.id, startDate: weekStartISO(todayISO()) };
+        appData.plan = { ...JSON.parse(JSON.stringify(p.plan)), presetId: p.id, startDate: todayISO() };
         saveData();
         closeSheet("sheet-presets");
         renderWorkoutsTab();
@@ -4593,12 +4621,116 @@
       });
     }
 
+    // Sessões de musculação da sequência principal (A/B/C) feitas desde o início do plano
+    function planSessions() {
+      const pl = appData.plan;
+      if (!pl) return [];
+      const rotIds = new Set(appData.workouts.filter(w => !w.optional).map(w => w.id));
+      return appData.workoutHistory
+        .filter(h => h.date >= pl.startDate && rotIds.has(h.workoutId))
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+    }
+
     function planStatus() {
       const pl = appData.plan;
       if (!pl || !pl.startDate) return null;
-      const week = Math.floor(daysBetween(pl.startDate, todayISO()) / 7) + 1;
+      const total = pl.weeks || 12;
+      let week, inCycle = 0, rotLen = 3;
+      if (pl.mode === "cycles") {
+        rotLen = Math.max(1, appData.workouts.filter(w => !w.optional).length);
+        const n = planSessions().length;
+        week = Math.floor(n / rotLen) + 1;
+        inCycle = n % rotLen;
+      } else {
+        week = Math.floor(daysBetween(pl.startDate, todayISO()) / 7) + 1;
+      }
       const phase = (pl.phases || []).find(ph => week >= ph.from && week <= ph.to) || null;
-      return { pl, week, phase, done: week > (pl.weeks || 12) };
+      return { pl, week, phase, inCycle, rotLen, done: week > total, unit: pl.mode === "cycles" ? "Ciclo" : "Semana" };
+    }
+
+    // Converte o plano antigo (dias fixos) para o flexível, sem mexer no histórico
+    function migratePlan() {
+      const pl = appData.plan;
+      if (!pl || pl.presetId !== "jj_cut_3x" || pl.version === PLAN_JJ_CUT.version) return;
+      appData.plan = { ...JSON.parse(JSON.stringify(PLAN_JJ_CUT)), presetId: pl.presetId, startDate: pl.startDate };
+      const ren = { jj_a: ["A — Superior (terça)", "A — Superior"], jj_b: ["B — Inferior & Core (quinta)", "B — Inferior & Core"], jj_c: ["C — Corpo Inteiro (sábado)", "C — Corpo Inteiro"] };
+      appData.workouts.forEach(w => {
+        if (ren[w.id] && w.name === ren[w.id][0]) w.name = ren[w.id][1];
+        if (w.id === "jj_d" && w.optional) w.description = "Dia livre ou sem jiu-jitsu • ~45 min • fora da sequência";
+      });
+      appData.workoutHistory.forEach(h => { if (ren[h.workoutId] && h.workoutName === ren[h.workoutId][0]) h.workoutName = ren[h.workoutId][1]; });
+      saveData();
+    }
+
+    /* ---------- Jiu-jitsu & orientação do dia ---------- */
+    function isJJ(iso) { return (appData.jjLog || []).includes(iso); }
+    function toggleJJ(iso) {
+      if (!Array.isArray(appData.jjLog)) appData.jjLog = [];
+      appData.jjLog = isJJ(iso) ? appData.jjLog.filter(d => d !== iso) : [...appData.jjLog, iso].sort();
+      saveData();
+      vibrate(15);
+      showToast(isJJ(iso) ? "Jiu-jitsu registrado!" : "Registro removido.");
+      renderToday();
+    }
+    function didLift(iso) { return appData.workoutHistory.some(h => h.date === iso); }
+    function trainedOn(iso) { return didLift(iso) || isJJ(iso); }
+
+    function computeDailyGuide() {
+      const today = todayISO();
+      const next = getSuggestedWorkout();
+      const letter = next ? next.name.split(" ")[0] : null;
+      const liftedToday = didLift(today);
+      const jjToday = isJJ(today);
+      // dias seguidos de treino (musculação ou jiu-jitsu) terminando ontem
+      let streak = 0;
+      for (let i = 1; i <= 14 && trainedOn(daysAgoISO(i)); i++) streak++;
+      let liftStreak = 0;
+      for (let i = 1; i <= 7 && didLift(daysAgoISO(i)); i++) liftStreak++;
+      const lastLift = [...appData.workoutHistory].map(h => h.date).sort().pop();
+      const gap = lastLift ? daysBetween(lastLift, today) : null;
+
+      let badge = next ? `Próximo: ${letter}` : "Sem fichas", tone = "badge-musgo", text;
+      if (!next) text = "Carregue um modelo pronto ou crie suas fichas na aba Treinos.";
+      else if (liftedToday) { badge = "Feito"; tone = "badge-success"; text = `Musculação de hoje registrada. A próxima da sequência é <strong>${esc(next.name)}</strong>.`; }
+      else if (streak >= 3) { badge = "Recuperar"; tone = "badge-amber"; text = `Você treinou ${streak} dias seguidos. Hoje: descanso ou só a ficha D (cardio leve e lombar). <strong>${esc(next.name)}</strong> fica para o próximo dia.`; }
+      else if (liftStreak >= 2) { badge = "Pausa"; tone = "badge-amber"; text = `Já foram 2 dias seguidos de musculação. Hoje: descanso, jiu-jitsu ou ficha D. Depois siga com <strong>${esc(next.name)}</strong>.`; }
+      else if (jjToday) { text = `Treinou jiu-jitsu hoje. Pode fazer <strong>${esc(next.name)}</strong>, de preferência 6 h depois. Se for logo em seguida, tire 1 série de cada exercício.`; }
+      else if (gap !== null && gap > 7) { text = `${gap} dias sem musculação. Faça <strong>${esc(next.name)}</strong> com RIR 3, sem tentar subir carga.`; }
+      else {
+        text = `Faça <strong>${esc(next.name)}</strong>.`;
+        if (/^B/.test(letter)) text += " Se tiver jiu-jitsu amanhã, faça mais leve: RIR 3 e 1 série a menos no búlgaro e no stiff.";
+      }
+      return { next, badge, tone, text };
+    }
+
+    function renderTodayGuide() {
+      const card = document.getElementById("today-guide-card");
+      if (!card) return;
+      const g = computeDailyGuide();
+      const b = document.getElementById("today-guide-badge");
+      b.textContent = g.badge;
+      b.className = `badge ${g.tone}`;
+      document.getElementById("today-guide-text").innerHTML = g.text;
+      const st = planStatus();
+      document.getElementById("today-guide-sub").textContent = st && !st.done
+        ? `${st.unit} ${st.week} de ${st.pl.weeks}${st.pl.mode === "cycles" ? ` • ${st.inCycle}/${st.rotLen} feitos` : ""}${st.phase ? " • " + st.phase.title.replace(/^.*• /, "") : ""}`
+        : "Sequência A → B → C, sem dia fixo";
+      document.getElementById("jj-today-btn").classList.toggle("active", isJJ(todayISO()));
+      document.getElementById("jj-yesterday-btn").classList.toggle("active", isJJ(daysAgoISO(1)));
+      // Faixa dos últimos 7 dias
+      const dn = ["D", "S", "T", "Q", "Q", "S", "S"];
+      let html = "";
+      for (let i = 6; i >= 0; i--) {
+        const iso = daysAgoISO(i);
+        const lifts = appData.workoutHistory.filter(h => h.date === iso).map(h => (h.workoutName || "?").split(" ")[0]);
+        const jj = isJJ(iso);
+        const lbl = [...lifts, jj ? "🥋" : ""].filter(Boolean).join("+") || "·";
+        html += `<div style="flex:1; min-width:38px; text-align:center; padding:5px 2px; border-radius:8px; background:${lifts.length || jj ? "var(--primary-soft)" : "var(--bg)"}; border:1px solid ${i === 0 ? "var(--primary)" : "var(--border)"};">
+          <div style="font-size:10px; color:var(--muted); font-weight:700;">${dn[isoToDate(iso).getDay()]} ${fmtDateShort(iso).slice(0, 2)}</div>
+          <div style="font-size:12px; font-weight:800;">${esc(lbl)}</div>
+        </div>`;
+      }
+      document.getElementById("last7-strip").innerHTML = html;
     }
 
     function renderPlanCard() {
@@ -4606,23 +4738,28 @@
       if (!el) return;
       const st = planStatus();
       if (!st) { el.classList.add("hidden"); return; }
-      const { pl, week, phase, done } = st;
-      const todayIdx = (new Date().getDay() + 6) % 7;
-      const pct = Math.min(100, Math.round((Math.min(week, pl.weeks) / pl.weeks) * 100));
+      const { pl, week, phase, done, unit, inCycle, rotLen } = st;
+      const pct = Math.min(100, Math.round(((Math.min(week, pl.weeks + 1) - 1 + (pl.mode === "cycles" ? inCycle / rotLen : 0)) / pl.weeks) * 100));
+      const rot = appData.workouts.filter(w => !w.optional);
+      const next = getSuggestedWorkout();
       el.classList.remove("hidden");
       el.innerHTML = `
         <div class="row-between wrap">
           <div>
             <h3 class="card-title">${esc(pl.name)}</h3>
-            <p class="card-sub">${done ? "Plano concluído — reavalie e reinicie" : `Semana ${week} de ${pl.weeks}`}${phase ? ` • ${esc(phase.title)}` : ""}</p>
+            <p class="card-sub">${done ? "Plano concluído — reavalie e reinicie" : `${unit} ${week} de ${pl.weeks}`}${phase ? ` • ${esc(phase.title)}` : ""}</p>
           </div>
           <span class="badge ${phase && /Deload/.test(phase.title) ? "badge-amber" : "badge-musgo"}">${done ? "Fim" : phase && /Deload/.test(phase.title) ? "Deload" : "Em andamento"}</span>
         </div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
         ${phase && !done ? `<div style="font-size:13px; color:var(--text-soft);">${esc(phase.detail)}</div>` : ""}
-        <div class="row wrap" style="gap:6px;">
-          ${(pl.schedule || []).map(([d, t], i) => `<span class="badge ${i === todayIdx ? "badge-success" : "badge-muted"}">${d}: ${esc(t)}</span>`).join("")}
-        </div>
+        ${pl.mode === "cycles" ? `
+          <div class="row wrap" style="gap:6px; align-items:center;">
+            <span style="font-size:12px; font-weight:700; color:var(--muted);">Ciclo atual:</span>
+            ${rot.map((w, i) => `<span class="badge ${i < inCycle ? "badge-success" : next && w.id === next.id ? "badge-musgo" : "badge-muted"}">${i < inCycle ? "✓ " : next && w.id === next.id ? "▶ " : ""}${esc(w.name.split(" ")[0])}</span>`).join("")}
+          </div>
+          <div class="info-note">Sem dia fixo: faça sempre a próxima ficha (▶). A fase avança quando o ciclo A+B+C fecha.</div>
+        ` : `<div class="row wrap" style="gap:6px;">${(pl.schedule || []).map(([d, t]) => `<span class="badge badge-muted">${d}: ${esc(t)}</span>`).join("")}</div>`}
         <div class="accordion-item">
           <button class="accordion-head" type="button" onclick="this.parentElement.classList.toggle('open')"><strong style="font-size:13px;">Fases, dieta e regras</strong><span>▾</span></button>
           <div class="accordion-body">
@@ -4633,15 +4770,15 @@
           </div>
         </div>
         <div class="row wrap" style="gap:6px;">
-          <button class="btn btn-outline btn-xs" onclick="confirmRestartPlan()">Reiniciar na semana 1</button>
+          <button class="btn btn-outline btn-xs" onclick="confirmRestartPlan()">Reiniciar plano</button>
           <button class="btn btn-outline btn-xs" onclick="confirmRemovePlan()">Remover plano</button>
         </div>
       `;
     }
 
     function confirmRestartPlan() {
-      openConfirm("Reiniciar plano?", "A contagem volta para a semana 1 a partir desta semana. Fichas e histórico não mudam.", () => {
-        appData.plan.startDate = weekStartISO(todayISO());
+      openConfirm("Reiniciar plano?", "A contagem volta para o início a partir de hoje. Fichas e histórico não mudam.", () => {
+        appData.plan.startDate = todayISO();
         saveData();
         renderPlanCard();
       });
@@ -4687,6 +4824,7 @@
           delete parsed.progressPhotos;
           delete parsed.exportedAt;
           appData = normalizeData(parsed);
+          migratePlan();
           saveData();
           parsed.progressPhotos = photos;
           if (Array.isArray(parsed.progressPhotos)) {
@@ -4729,6 +4867,7 @@
        12. INICIALIZAÇÃO
        ========================================================================= */
     window.addEventListener("DOMContentLoaded", async () => {
+      migratePlan();
       restoreActiveSession();
       switchTab(activeSession ? "treinos" : "hoje");
       await loadAllPhotos();
