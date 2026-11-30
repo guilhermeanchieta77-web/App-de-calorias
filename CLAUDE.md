@@ -1,0 +1,66 @@
+# Xietaz Fit
+
+App pessoal de treino, composição corporal e hábitos. PWA em JavaScript puro, sem framework e sem bibliotecas externas, que funciona offline. Publicado no GitHub Pages a partir da branch `main`: https://guilhermeanchieta77-web.github.io/App-de-calorias/
+
+O dono usa o app em dois celulares (um iPhone e um Android Samsung), instalado na tela inicial.
+
+## Arquivos
+
+- `index.html`: o app inteiro (HTML, CSS e JS em um `<script>` só, ~7 mil linhas).
+- `sw.js`: service worker; guarda o app para uso offline.
+- `manifest.webmanifest`, `icons/`: instalação na tela inicial.
+- `tests/run.js`: testes com Playwright (Chromium). `tests/fixtures/`: CSVs no formato do Samsung Health.
+- `.github/workflows/testes.yml`: roda os testes a cada envio.
+- `.claude/hooks/check-syntax.js`: hook que confere a sintaxe do JS após cada edição.
+
+## Regras que não podem ser quebradas
+
+- NUNCA renomear as chaves de armazenamento: `musgo_fit_pro_v3` (STORAGE_KEY), `musgo_fit_active_session` (ACTIVE_KEY), `musgo_fit_theme` e o banco de fotos `MusgoFitDB` (PHOTO_DB_NAME). Elas têm o nome antigo do app de propósito; trocar faz os celulares "perderem" todos os dados.
+- No iPhone, remover o ícone da tela inicial APAGA os dados do app. Nunca sugerir isso sem antes compartilhar o backup (Análises > Backup & Dados > Compartilhar) e depois Restaurar JSON.
+- Não usar bibliotecas externas nem CDN: o app precisa abrir sem internet.
+
+## Dados e sincronização entre celulares
+
+Os dados ficam em `appData` (localStorage) e as fotos no IndexedDB. Não há servidor: os celulares se sincronizam por arquivo (Compartilhar → Mesclar JSON), via `mergeAppData`.
+
+Ao criar um campo novo em `appData`:
+
+1. Dar um valor padrão em `getEmptyData` e/ou `normalizeData`.
+2. Incluir em `mergeAppData`: listas com `id` usam `mergeList(campo, "prefixo:")`; objetos por data comparam `updatedAt`.
+3. Todo registro criado ou alterado recebe `updatedAt: Date.now()`.
+4. Toda exclusão chama `markDeleted("prefixo:" + id)`, para não ressuscitar ao mesclar.
+5. Alteração de metas ou plano chama `markModified("goals")` / `markModified("plan")`.
+6. Acrescentar um teste de mesclagem em `tests/run.js`.
+
+Prefixos em uso: `w:` fichas, `h:` treinos, `m:` avaliações, `ph:` fotos, `jj:` jiu-jitsu, `plh:` histórico de planos, `wl:` pesagens, `c:` cardio.
+
+## Publicar uma versão
+
+1. Subir o número em `sw.js` (`const CACHE = "musgo-fit-vN"`) e no rótulo "Versão do app" em `index.html` (card Backup & Dados). Os dois andam juntos.
+2. Rodar `npm test` (todos precisam passar).
+3. Commit com mensagem em português e enviar para `main`, só com autorização do dono.
+4. Conferir a Action "Testes" no GitHub.
+5. No celular: abrir com internet, fechar completamente e abrir de novo; conferir o número da versão.
+
+## Particularidades do iPhone (app instalado)
+
+- `window.print()` não funciona. O PDF é gerado pelo próprio app (`reportPDF`) e entregue por `navigator.share`; fora do iPhone, baixa o arquivo.
+- A barra de status deve ficar em `apple-mobile-web-app-status-bar-style` = `default`. Com `black-translucent`, o iOS desfoca o cabeçalho.
+- O cabeçalho tem fundo sólido (sem `backdrop-filter`).
+- O PDF usa só Helvetica/WinAnsi: caracteres fora do Latin-1 são trocados em `pdfEnc` (→ vira », − vira -).
+
+## Testes
+
+```
+npm install
+npx playwright install chromium
+npm test
+```
+
+Para conferir visual, usar viewport de celular (390×844) e olhar os temas claro e escuro.
+
+## Estilo
+
+- Todo texto do app em português do Brasil.
+- Cálculos que são estimativas (1RM, % de gordura, recuperação, MEV/MAV/MRV) devem dizer que são estimativas.
+- O dono prefere documentos em texto puro (Markdown ou TXT).
