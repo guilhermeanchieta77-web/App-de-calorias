@@ -12,6 +12,11 @@ O dono usa o app em dois celulares (um iPhone e um Android Samsung), instalado n
 - `tests/run.js`: testes com Playwright (Chromium). `tests/fixtures/`: CSVs no formato do Samsung Health.
 - `.github/workflows/testes.yml`: roda os testes a cada envio.
 - `.claude/hooks/check-syntax.js`: hook que confere a sintaxe do JS após cada edição.
+- `.claude/hooks/protect-storage-keys.js`: hook que bloqueia edições que renomeiem as chaves de armazenamento.
+- `.claude/skills/publicar`: skill `/publicar` (sobe versão, testa, envia e confere a Action).
+- `.claude/skills/novo-dado`: checklist para dados novos funcionarem na mesclagem.
+- `.claude/agents/revisor-mobile.md`: subagente que revisa o visual em 390px, claro e escuro.
+- `tests/prints.js`: tira prints de todas as abas (claro e escuro) e aponta rolagem horizontal.
 
 ## Regras que não podem ser quebradas
 
@@ -57,7 +62,7 @@ npx playwright install chromium
 npm test
 ```
 
-Para conferir visual, usar viewport de celular (390×844) e olhar os temas claro e escuro.
+Para conferir visual: `node tests/prints.js /tmp/prints` (390×844, claro e escuro) ou o subagente `revisor-mobile`.
 
 ## Estilo
 

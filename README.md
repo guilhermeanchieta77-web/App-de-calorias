@@ -54,6 +54,8 @@ npx playwright install chromium
 npm test
 ```
 
+Prints de todas as abas no tamanho de celular, temas claro e escuro: `node tests/prints.js prints`.
+
 ## Onde ficam os dados
 
 Os dados NÃO vão para o GitHub. Ficam apenas no navegador do aparelho (localStorage e IndexedDB). Cada aparelho tem os próprios dados.
