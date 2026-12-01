@@ -198,6 +198,38 @@ function check(name, ok, extra = "") {
   check("tocar na série feita permite desmarcar", pnl.desmarcou, JSON.stringify(pnl));
   check("tudo feito: painel mostra Finalizar; fora do treino as abas voltam", pnl.fim && pnl.voltaAbas, JSON.stringify(pnl));
 
+  console.log("Alarme do descanso no APK (ponte simulada)");
+  const nat = await p.evaluate(() => {
+    const st = { endAt: 0, fired: false, seq: 0 }, calls = [];
+    window.XietazAndroid = {
+      scheduleRest: (endAt, label, sound) => { calls.push(["agendar", label, sound]); st.endAt = endAt; st.fired = false; return st.seq; },
+      cancelRest: () => { calls.push(["cancelar"]); st.endAt = 0; return st.seq; },
+      restState: () => JSON.stringify(st)
+    };
+    appData = normalizeData(getDemoData()); saveData();
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    const tones = []; const origTone = playTone; window.playTone = k => { tones.push(k); };
+    panelMark();                                         // marca a série 1: descanso começa
+    const r = { agendou: calls.some(c => c[0] === "agendar"), rotulo: calls.filter(c => c[0] === "agendar").pop()?.[1] || "" };
+    // +30s apertado na notificação
+    const antes = restEndAt; st.endAt = restEndAt + 30000; st.seq++; tickRestTimer();
+    r.mais30 = restEndAt === antes + 30000;
+    // o Android já tocou o alarme com o app fora da tela: ao voltar, não toca de novo
+    st.fired = true; st.seq++; tickRestTimer();
+    r.paradoSemSom = !restEndAt && !tones.includes("rest");
+    // Pular pelo app avisa o Android
+    startRestTimer(60); calls.length = 0; stopRestTimer();
+    r.cancelou = calls.some(c => c[0] === "cancelar");
+    window.playTone = origTone; delete window.XietazAndroid;
+    activeSession = null; persistActiveSession(); switchTab("hoje");
+    return r;
+  });
+  check("marcar série agenda o alarme com a próxima série no texto", nat.agendou && nat.rotulo.includes("série 2/"), JSON.stringify(nat));
+  check("+30s da notificação chega ao app", nat.mais30, JSON.stringify(nat));
+  check("alarme já tocado no Android não toca de novo no app", nat.paradoSemSom, JSON.stringify(nat));
+  check("pular no app cancela o alarme do Android", nat.cancelou, JSON.stringify(nat));
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();

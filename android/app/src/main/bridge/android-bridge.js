@@ -62,6 +62,13 @@
   new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   document.addEventListener("DOMContentLoaded", syncTheme);
 
+  // Confirma ao Android que o app abriu direito (se uma versão baixada não abrir, ele volta para a do APK)
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      try { if (typeof appData === "object" && typeof renderToday === "function" && B.bootOk) B.bootOk(); } catch (e) {}
+    }, 1500);
+  });
+
   // Botão "voltar" do Android fecha a folha aberta antes de sair do app
   window.__xietazBack = function () {
     var open = document.querySelectorAll(".sheet-backdrop:not(.hidden)");

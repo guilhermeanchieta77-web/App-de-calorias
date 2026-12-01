@@ -1522,7 +1522,8 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>16</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>17</strong></p>
+          <p id="android-rest-setup" class="info-note hidden" style="margin:6px 0 0;">Alarme do descanso com a tela apagada: <button class="btn btn-outline btn-xs" onclick="window.XietazAndroid && XietazAndroid.openRestSetup()">Configurar permissões</button></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
@@ -2243,6 +2244,7 @@
     }
     function playBeep() { playTone("rest"); }
     updateSoundButtons();
+    if (window.XietazAndroid && typeof window.XietazAndroid.openRestSetup === "function") document.getElementById("android-rest-setup")?.classList.remove("hidden");
 
     let toastTimer = null;
     function showToast(msg, type = "ok") {
@@ -3280,6 +3282,51 @@
     let restPaused = false;
     let restEndAt = null; // horário (ms) em que o descanso termina — não depende do relógio da aba
 
+    /* ---------- Alarme do descanso no APK Android ----------
+       No APK, o Android agenda o fim do descanso (toca e vibra mesmo com a tela apagada)
+       e mostra uma notificação com +30s / Pular. No iPhone e no navegador nada disso existe
+       e o timer segue só em JS. */
+    let nativeRestSeq = -1;
+    function nativeRestBridge() {
+      const B = window.XietazAndroid;
+      return B && typeof B.scheduleRest === "function" ? B : null;
+    }
+    function restLabel() {
+      try {
+        if (!activeSession) return "";
+        const c = getCursor();
+        if (!c) return "Todas as séries feitas";
+        const ex = activeSession.exercises[c.ei], st = ex.sets[c.si], w = Number(st.weight) || 0;
+        return `Próxima: ${ex.name} • série ${c.si + 1}/${ex.sets.length} • ${w > 0 ? numBR(w) + " kg × " : ""}${st.reps}${unitLabel(ex) !== "reps" ? " " + unitLabel(ex) : ""}`;
+      } catch { return ""; }
+    }
+    function syncNativeRest() {
+      const B = nativeRestBridge();
+      if (!B) return;
+      try { nativeRestSeq = restEndAt && !restPaused ? B.scheduleRest(restEndAt, restLabel(), soundOn()) : B.cancelRest(); } catch {}
+    }
+    // Lê o que aconteceu no Android (alarme tocou, +30s ou Pular na notificação)
+    function pullNativeRest() {
+      const B = nativeRestBridge();
+      if (!B) return;
+      try {
+        const st = JSON.parse(B.restState());
+        if (st.seq === nativeRestSeq) return;
+        nativeRestSeq = st.seq;
+        if (st.fired || !st.endAt) {
+          if (restEndAt || restPaused) {
+            stopRestTimer();
+            if (st.fired) showToast("Descanso finalizado! Próxima série.");
+          }
+        } else if (!restPaused) {
+          restEndAt = st.endAt;
+          restRemaining = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+          updateRestDisplay();
+          persistActiveSession();
+        }
+      } catch {}
+    }
+
     const ACTIVE_KEY = "musgo_fit_active_session";
     function persistActiveSession() {
       try {
@@ -3638,7 +3685,7 @@
 
     /* ---------- Treino ativo: lista compacta + painel fixo da série ---------- */
     const SET_TYPE_NAMES = { N: "Normal", W: "Aquecimento", D: "Drop", F: "Falha" };
-    const numBR = v => String(Math.round((Number(v) || 0) * 100) / 100).replace(".", ",");
+    function numBR(v) { return String(Math.round((Number(v) || 0) * 100) / 100).replace(".", ","); }
 
     // Mostra/esconde o painel e as abas conforme o treino ativo está na tela
     function syncSessionChrome() {
@@ -3864,6 +3911,7 @@
       if (marking) activeSession.cursor = firstOpenSet(c.ei, c.si);
       persistActiveSession();
       renderActiveWorkout();
+      if (marking && restEndAt) syncNativeRest(); // a notificação passa a mostrar a próxima série
     }
 
     function applyOverload(ei) {
@@ -4047,9 +4095,11 @@
       clearInterval(restInterval);
       restInterval = setInterval(tickRestTimer, 250);
       persistActiveSession();
+      syncNativeRest();
     }
 
     function tickRestTimer() {
+      pullNativeRest();
       if (restPaused || !restEndAt) return;
       const left = Math.ceil((restEndAt - Date.now()) / 1000);
       if (left !== restRemaining) {
@@ -4081,6 +4131,7 @@
       if (!restPaused) restEndAt = Date.now() + restRemaining * 1000;
       updateRestDisplay();
       persistActiveSession();
+      syncNativeRest();
     }
 
     function togglePauseRestTimer() {
@@ -4095,6 +4146,7 @@
       document.getElementById("rest-pause-btn").textContent = restPaused ? "Retomar" : "Pausar";
       updateRestDisplay();
       persistActiveSession();
+      syncNativeRest();
     }
 
     function stopRestTimer() {
@@ -4104,6 +4156,7 @@
       document.getElementById("rest-float").classList.add("hidden");
       document.body.classList.remove("resting");
       persistActiveSession();
+      syncNativeRest();
     }
 
     /* Calculadora de Anilhas (Plate Calculator SVG) */

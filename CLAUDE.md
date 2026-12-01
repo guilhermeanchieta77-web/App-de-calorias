@@ -23,12 +23,25 @@ O dono usa o app em dois celulares (um iPhone e um Android Samsung), instalado n
 APK autossuficiente: o `index.html` e os ícones vão dentro do APK (assets/www) e rodam num WebView, sem abrir o site e sem internet.
 
 - `android/app/build.gradle` copia o app web da raiz e injeta `android-bridge.js` logo após o `<meta charset>`. O versionCode do APK vem do número em `sw.js` (`musgo-fit-vN`).
-- `android/app/src/main/bridge/android-bridge.js`: faz `navigator.share`, downloads `<a download>`, `window.print`, copiar texto, cor das barras e o botão voltar funcionarem no Android.
+- `android/app/src/main/bridge/android-bridge.js`: faz `navigator.share`, downloads `<a download>`, `window.print`, copiar texto, cor das barras e o botão voltar funcionarem no Android, e avisa o Android que o app abriu (`bootOk`).
 - `MainActivity.java` serve os arquivos em `https://appassets.androidplatform.net/www/index.html`. NUNCA mudar esse endereço, o `applicationId` (`com.xietazfit.app`) nem a chave de assinatura: os dados do APK ficam presos a eles.
 - Os dados do APK são separados dos do Chrome/site. Para passar de um para o outro: Compartilhar backup → Restaurar JSON (ou Mesclar JSON).
 - Chave: `android/xietazfit.keystore` + `android/keystore.properties` (fora do Git; o dono guarda uma cópia). Sem ela não dá para atualizar o APK instalado.
 - Gerar: `cd android && ./gradlew assembleRelease` (precisa do SDK do Android em `local.properties`; o SDK vem de dl.google.com). Saída: `android/app/build/outputs/apk/release/app-release.apk`.
-- Cada versão nova do app precisa de um APK novo (o APK não se atualiza sozinho).
+
+### Atualização sozinha (`WebUpdater.java`)
+
+- Com internet (a cada 30 min, ao abrir o app), compara o `sw.js` do GitHub Pages com a versão em uso. Se houver versão nova, baixa o `index.html` para `files/web/current/` e passa a servi-lo no MESMO endereço interno (os dados não mudam).
+- Só aceita o arquivo se: tiver mais de 100 KB, terminar em `</html>`, contiver `musgo_fit_pro_v3` e o rótulo "Versão do app: <strong>N</strong>" bater com o N do `sw.js`. Por isso o rótulo e o `sw.js` precisam andar juntos.
+- A versão baixada entra ao voltar ao app fora de um treino (ou na próxima abertura). Se ela não chamar `bootOk` em 15 s, é marcada como ruim e o app volta para a versão do APK.
+- `android-bridge.js` vem sempre do APK. Mudanças na parte Android (Java, ponte, permissões) ainda exigem APK novo; mudanças só no `index.html` chegam sozinhas depois de publicadas na `main`.
+- O `WebUpdater` é Java puro: dá para testar no computador com `javac` e um servidor local.
+
+### Alarme do descanso (`RestAlarm.java`, `RestReceiver.java`)
+
+- O app chama `XietazAndroid.scheduleRest(fimMs, texto, som)` / `cancelRest()` (em `syncNativeRest`) e lê `restState()` a cada tique (`pullNativeRest`).
+- O Android agenda um despertador (`setAlarmClock`). Com o app fora da tela: notificação com contagem e botões +30s / Pular; no fim, toca `res/raw/descanso.wav` no volume de ALARME, vibra e avisa. Com o app aberto, quem toca é o JS (não toca duas vezes).
+- Permissões: notificações, alarme exato (`USE_EXACT_ALARM`) e bateria sem restrição. O app pede na primeira vez; depois, em Análises > Backup & Dados > "Configurar permissões".
 
 ## Regras que não podem ser quebradas
 

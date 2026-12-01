@@ -1,6 +1,14 @@
 package com.xietazfit.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -36,6 +44,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -54,10 +65,26 @@ public class MainActivity extends Activity {
     private static final int COLOR_LIGHT = Color.parseColor("#F5F7F4");
     private static final int COLOR_DARK = Color.parseColor("#0D120F");
 
+    private static final int REQ_NOTIF = 2;
+    private static final long UPDATE_EVERY_MS = 30 * 60_000L;
+    private static final long BOOT_TIMEOUT_MS = 15_000L;
+
     private WebView webView;
     private FrameLayout root;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
+
+    // Atualização do app web (ver WebUpdater)
+    private WebUpdater updater;
+    private int bundledVersion;
+    private volatile int activeVersion;
+    private volatile boolean useDownloaded;
+    private volatile boolean bootConfirmed;
+    private volatile int pendingVersion;
+    private int bootGeneration;
+    private long lastUpdateCheck;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,9 +105,33 @@ public class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         applyBarColors(false);
+        RestAlarm.ensureChannels(this);
 
+        // Versão do app web: a do APK ou uma baixada mais nova (que ainda não falhou)
+        updater = new WebUpdater(new File(getFilesDir(), "web"), WebUpdater.BASE_URL);
+        bundledVersion = readBundledVersion();
+        int downloaded = updater.installedVersion();
+        if (downloaded > bundledVersion && downloaded != updater.badVersion()) {
+            useDownloaded = true;
+            activeVersion = downloaded;
+        } else {
+            if (downloaded > 0) updater.clear(); // o APK instalado já é igual ou mais novo
+            activeVersion = bundledVersion;
+        }
+
+        final WebViewAssetLoader.AssetsPathHandler assets = new WebViewAssetLoader.AssetsPathHandler(this);
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/www/", path -> {
+                    if (useDownloaded && "index.html".equals(path)) {
+                        try {
+                            return new WebResourceResponse("text/html", "utf-8", new FileInputStream(updater.indexFile()));
+                        } catch (Exception e) {
+                            useDownloaded = false;
+                            activeVersion = bundledVersion;
+                        }
+                    }
+                    return assets.handle("www/" + path);
+                })
                 .build();
 
         WebSettings s = webView.getSettings();
@@ -98,6 +149,22 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Versão baixada: se o app não confirmar que abriu, volta para a do APK
+                if (!useDownloaded || bootConfirmed) return;
+                final int gen = ++bootGeneration;
+                final int tried = activeVersion;
+                ui.postDelayed(() -> {
+                    if (gen != bootGeneration || bootConfirmed || !useDownloaded) return;
+                    updater.markBad(tried);
+                    useDownloaded = false;
+                    activeVersion = bundledVersion;
+                    Toast.makeText(MainActivity.this, "A versão " + tried + " não abriu direito. Voltei para a versão " + bundledVersion + ".", Toast.LENGTH_LONG).show();
+                    webView.reload();
+                }, BOOT_TIMEOUT_MS);
             }
 
             @Override
@@ -207,6 +274,119 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        RestAlarm.appInForeground = true;
+        RestAlarm.cancelNotifications(this);
+        applyPendingVersion();
+        checkForUpdate();
+    }
+
+    @Override
+    protected void onDestroy() {
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+
+    // ---------- Atualização do app web ----------
+    @SuppressWarnings("deprecation")
+    private int readBundledVersion() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void checkForUpdate() {
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheck < UPDATE_EVERY_MS) return;
+        lastUpdateCheck = now;
+        worker.execute(() -> {
+            try {
+                int v = updater.checkAndDownload(Math.max(activeVersion, pendingVersion));
+                if (v > 0) {
+                    pendingVersion = v;
+                    ui.post(() -> jsToast("Versão " + v + " baixada. Ela entra na próxima vez que você abrir o app fora de um treino."));
+                }
+            } catch (Exception ignored) {
+                // sem internet ou site fora do ar: tenta de novo mais tarde
+            }
+        });
+    }
+
+    /** Troca para a versão baixada ao voltar ao app, se não houver treino em andamento. */
+    private void applyPendingVersion() {
+        final int v = pendingVersion;
+        if (v <= activeVersion || v != updater.installedVersion()) return;
+        webView.evaluateJavascript("(typeof activeSession !== 'undefined' && activeSession) ? 'treino' : 'livre'", r -> {
+            if (!"\"livre\"".equals(r)) return;
+            useDownloaded = true;
+            activeVersion = v;
+            bootConfirmed = false;
+            webView.reload();
+        });
+    }
+
+    private void jsToast(String msg) {
+        String js = "typeof showToast === 'function' && showToast(" + org.json.JSONObject.quote(msg) + ")";
+        webView.evaluateJavascript(js, null);
+    }
+
+    // ---------- Permissões do alarme do descanso ----------
+    private boolean restSetupMissing() {
+        boolean notif = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        boolean battery = pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+        return !notif || !battery || !RestAlarm.canExact(this);
+    }
+
+    private void showRestSetup(boolean fromButton) {
+        if (!restSetupMissing()) {
+            if (fromButton) toast("Tudo certo: o alarme do descanso já está liberado.");
+            return;
+        }
+        getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("restSetupAsked", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Alarme do descanso")
+                .setMessage("Para o fim do descanso tocar com a tela apagada, o Android precisa de:\n\n"
+                        + "1. Notificações: mostram a contagem e o aviso de fim, com +30s e Pular.\n"
+                        + "2. Bateria sem restrição: impede que o celular coloque o app para dormir.\n\n"
+                        + "O som toca no volume de ALARME, mesmo no modo vibrar.")
+                .setPositiveButton("Configurar", (d, w) -> restSetupStep())
+                .setNegativeButton("Agora não", null)
+                .show();
+    }
+
+    private void restSetupStep() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return;
+        }
+        try {
+            if (!RestAlarm.canExact(this) && Build.VERSION.SDK_INT >= 31) {
+                startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                @SuppressWarnings("BatteryLife")
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            }
+        } catch (ActivityNotFoundException e) {
+            toast("Abra Configurações > Apps > Xietaz Fit > Bateria e escolha \"Sem restrições\".");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF) restSetupStep();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         webView.saveState(outState);
@@ -215,6 +395,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        RestAlarm.appInForeground = false;
+        RestAlarm.showCountdown(this); // contagem na notificação enquanto o app está fora da tela
         // Garante que o localStorage vá para o disco se o sistema fechar o app
         android.webkit.CookieManager.getInstance().flush();
     }
@@ -314,6 +496,32 @@ public class MainActivity extends Activity {
         public void toast(String msg) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
         }
+
+        // ----- Alarme do descanso -----
+        @JavascriptInterface
+        public int scheduleRest(double endAt, String label, boolean sound) {
+            int seq = RestAlarm.schedule(MainActivity.this, (long) endAt, label, sound);
+            if (!getSharedPreferences("app", MODE_PRIVATE).getBoolean("restSetupAsked", false) && restSetupMissing()) {
+                runOnUiThread(() -> showRestSetup(false));
+            }
+            return seq;
+        }
+
+        @JavascriptInterface
+        public int cancelRest() { return RestAlarm.cancel(MainActivity.this); }
+
+        @JavascriptInterface
+        public String restState() { return RestAlarm.stateJson(MainActivity.this); }
+
+        @JavascriptInterface
+        public void openRestSetup() { runOnUiThread(() -> showRestSetup(true)); }
+
+        // ----- Atualização -----
+        @JavascriptInterface
+        public void bootOk() { bootConfirmed = true; }
+
+        @JavascriptInterface
+        public int appVersion() { return activeVersion; }
 
         @JavascriptInterface
         public void setDark(boolean dark) {
