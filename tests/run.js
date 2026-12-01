@@ -168,6 +168,36 @@ function check(name, ok, extra = "") {
   check("botão desliga os sons e guarda a escolha", off.silent && off.stored === "off" && off.btn === "🔇", JSON.stringify(off));
   check("finalizar treino toca a fanfarra", await p.evaluate(() => { __tones = []; finishWorkoutSession(); return __tones.includes("finish"); }));
 
+  console.log("Painel da série (treino ativo)");
+  const pnl = await p.evaluate(() => {
+    appData = normalizeData(getDemoData()); saveData();
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    const r = {};
+    r.inicio = JSON.stringify(getCursor());
+    r.semAbas = document.body.classList.contains("in-session") && !document.getElementById("set-panel").classList.contains("hidden");
+    const ex0 = activeSession.exercises[0], step = loadStep(ex0), w0 = ex0.sets[1].weight;
+    panelStep("weight", step);                      // muda a carga da série 1
+    r.acompanha = ex0.sets.every(s => s.weight === w0 + step);
+    panelRir(1);
+    panelMark();                                    // marca a série 1
+    r.marcou = ex0.sets[0].done && ex0.sets[0].rir === 1 && ex0.sets[0].weight === w0 + step;
+    r.avancou = JSON.stringify(getCursor());
+    selectSet(0, 0); panelMark();                   // desmarca a série 1 pela lista
+    r.desmarcou = !ex0.sets[0].done;
+    activeSession.exercises.forEach((e, ei) => e.sets.forEach((s, si) => { if (!s.done) { activeSession.cursor = { ei, si }; panelMark(); } }));
+    r.fim = document.getElementById("set-panel").textContent.includes("Finalizar treino");
+    switchTab("hoje");
+    r.voltaAbas = !document.body.classList.contains("in-session") && document.getElementById("set-panel").classList.contains("hidden");
+    stopRestTimer(); activeSession = null; persistActiveSession();
+    return r;
+  });
+  check("painel começa na série 1 e esconde as abas", pnl.inicio === '{"ei":0,"si":0}' && pnl.semAbas, JSON.stringify(pnl));
+  check("+kg leva as próximas séries junto", pnl.acompanha, JSON.stringify(pnl));
+  check("marcar grava carga e RIR e pula para a próxima", pnl.marcou && pnl.avancou === '{"ei":0,"si":1}', JSON.stringify(pnl));
+  check("tocar na série feita permite desmarcar", pnl.desmarcou, JSON.stringify(pnl));
+  check("tudo feito: painel mostra Finalizar; fora do treino as abas voltam", pnl.fim && pnl.voltaAbas, JSON.stringify(pnl));
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();

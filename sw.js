@@ -1,7 +1,7 @@
 /* Service worker do Xietaz Fit.
    Guarda o app no aparelho para abrir sem internet.
    Ao publicar uma nova versão, aumente o número em CACHE. */
-const CACHE = "musgo-fit-v15";
+const CACHE = "musgo-fit-v16";
 const ASSETS = [
   "./",
   "./index.html",

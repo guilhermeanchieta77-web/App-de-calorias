@@ -626,6 +626,110 @@
     body.resting .toast { bottom: calc(var(--tab-height) + var(--safe-bottom) + 130px); }
     body.resting .app-main { padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + 90px); }
 
+
+    /* =========================================================================
+       TREINO ATIVO: lista compacta + painel fixo da série (opção C)
+       ========================================================================= */
+    body.in-session .tab-bar { display: none; }
+    body.in-session .app-main { padding-bottom: calc(var(--panel-h, 300px) + 24px); }
+    body.in-session.resting .app-main { padding-bottom: calc(var(--panel-h, 300px) + 96px); }
+    body.in-session .rest-float { bottom: calc(var(--panel-h, 300px) + 8px); }
+    body.in-session .toast { bottom: calc(var(--panel-h, 300px) + 16px); }
+    body.in-session.resting .toast { bottom: calc(var(--panel-h, 300px) + 90px); }
+
+    /* Fixa logo abaixo do cabeçalho (sticky não funciona aqui: o body tem overflow-x: hidden) */
+    #active-workout-view { padding-top: 54px; }
+    .sess-top {
+      position: fixed;
+      top: calc(var(--header-height) + var(--safe-top));
+      left: 0;
+      right: 0;
+      z-index: 39;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px 13px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .sess-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 11px; border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--text);
+      font-size: 20px; font-weight: 800; display: grid; place-items: center; cursor: pointer;
+    }
+    .sess-title { flex: 1; min-width: 0; line-height: 1.2; }
+    .sess-title b { display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sess-title span { font-size: 12px; color: var(--muted); }
+    .sess-clock { font-size: 19px; font-weight: 900; }
+    .sess-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--surface-alt); }
+    .sess-prog i { display: block; height: 100%; width: 0; background: var(--primary-sage); transition: width .25s ease; }
+
+    .sx { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px; }
+    .sx.cur { border: 2px solid var(--primary); padding: 10px 11px; }
+    .sx.dim:not(.cur) { opacity: .62; }
+    .sx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; cursor: pointer; }
+    .sx-head h4 { margin: 0; font-size: 15.5px; font-weight: 800; }
+    .sx-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sx-count { flex-shrink: 0; font-size: 12px; font-weight: 900; padding: 4px 9px; border-radius: 999px; background: var(--surface-alt); color: var(--text-soft); }
+    .sx-sets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .sx-set {
+      min-height: 36px; padding: 0 9px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted);
+      font: inherit; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer;
+    }
+    .sx-set.d { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+    .sx-set.c { border: 2px solid var(--primary); color: var(--text); }
+    .sx-set sup { font-size: 9.5px; font-weight: 900; margin-right: 3px; color: var(--amber); }
+    .sx-extra { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .sx-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .set-panel {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 46;
+      max-width: 560px; margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border); border-bottom: none;
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -8px 28px rgba(22, 34, 27, 0.12);
+      padding: 12px 14px calc(14px + var(--safe-bottom));
+    }
+    [data-theme="dark"] .set-panel { box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6); }
+    .sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sp-head b { font-size: 16px; white-space: nowrap; }
+    .sp-ttl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .sp-ttl span { font-size: 13.5px; font-weight: 700; color: var(--text-soft); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-type { flex-shrink: 0; min-height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-soft); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .sp-type.type-W { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+    .sp-type.type-D { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+    .sp-type.type-F { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+    .sp-last { font-size: 12.5px; color: var(--text-soft); margin-top: 3px; line-height: 1.35; }
+    .sp-last .sug { color: var(--success); font-weight: 800; }
+    .sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .sp-box { border: 1px solid var(--border-strong); border-radius: 14px; padding: 6px; }
+    .sp-box label { display: block; text-align: center; font-size: 10.5px; font-weight: 900; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+    .sp-val {
+      width: 100%; border: none; background: transparent; color: var(--text);
+      font: inherit; font-size: 34px; font-weight: 900; text-align: center; line-height: 1.15;
+      font-variant-numeric: tabular-nums; padding: 0; outline: none;
+    }
+    .sp-val:focus { background: var(--surface-alt); border-radius: 10px; }
+    .sp-bb { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+    .sp-bb button { height: 46px; border-radius: 10px; border: none; background: var(--surface-alt); color: var(--text); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+    .sp-bb button:active, .sp-rir button:active { transform: scale(0.96); }
+    .sp-rir { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+    .sp-rir span { font-size: 10.5px; font-weight: 900; color: var(--muted); width: 32px; flex-shrink: 0; }
+    .sp-rir button { flex: 1; min-width: 0; height: 42px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+    .sp-rir button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    [data-theme="dark"] .sp-rir button.on { color: #0D120F; }
+    .sp-mark {
+      width: 100%; height: 58px; margin-top: 10px; border-radius: 14px; border: none;
+      background: var(--primary); color: #fff; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer;
+    }
+    [data-theme="dark"] .sp-mark { color: #0D120F; }
+    .sp-mark.undo { background: var(--surface); color: var(--text-soft); border: 1.5px solid var(--border-strong); }
+
     /* =========================================================================
        FOTOS DE PROGRESSO & COMPARADOR
        ========================================================================= */
@@ -1147,26 +1251,24 @@
       </div>
 
       <!-- Modo Treino Ativo Pro -->
-      <div id="active-workout-view" class="stack hidden">
-        <div class="card-hero stack" style="gap:10px;">
-          <div class="row-between">
-            <div>
-              <span class="badge badge-hero">Treino Ativo Pro</span>
-              <h2 id="active-title" style="margin:6px 0 0; font-size:20px; font-weight:800;">—</h2>
-            </div>
-            <div style="text-align:right;">
-              <div id="active-elapsed" class="tabular" style="font-size:22px; font-weight:900;">00:00</div>
-              <div id="active-volume" class="tabular" style="font-size:12px; opacity:0.85;">0 kg vol.</div>
-            </div>
+      <div id="active-workout-view" class="hidden">
+        <div class="sess-top">
+          <button class="sess-icon" onclick="switchTab('hoje')" aria-label="Voltar ao app (o treino continua)">‹</button>
+          <div class="sess-title">
+            <b id="active-title">—</b>
+            <span class="tabular"><span id="active-progress">0 de 0 séries</span> • <span id="active-volume">0 kg vol.</span></span>
           </div>
-          <div class="row wrap" style="gap:8px;">
-            <button class="btn btn-hero btn-sm" style="flex:1;" onclick="finishWorkoutSession()">Finalizar Treino</button>
-            <button class="btn btn-sm" style="background:rgba(255,255,255,0.16); color:#fff;" onclick="confirmCancelSession()">Cancelar</button>
-            <button class="btn btn-sm" data-sound-btn style="background:rgba(255,255,255,0.16); color:#fff; min-width:44px;" onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
-          </div>
+          <div id="active-elapsed" class="sess-clock tabular">00:00</div>
+          <button class="sess-icon" data-sound-btn onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
+          <div class="sess-prog"><i id="active-progress-bar"></i></div>
         </div>
 
-        <div id="active-exercises" class="stack"></div>
+        <div id="active-exercises" class="stack" style="gap:8px; margin-top:10px;"></div>
+
+        <div class="row" style="gap:8px; margin-top:14px;">
+          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="finishWorkoutSession()">Finalizar treino</button>
+          <button class="btn btn-outline btn-sm" onclick="confirmCancelSession()">Cancelar</button>
+        </div>
       </div>
     </section>
 
@@ -1420,7 +1522,7 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>15</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>16</strong></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
@@ -1460,6 +1562,8 @@
   </main>
 
   <!-- ==================== CRONÔMETRO FLUTUANTE DE DESCANSO ==================== -->
+  <div id="set-panel" class="set-panel hidden" role="region" aria-label="Série atual"></div>
+
   <div id="rest-float" class="rest-float hidden">
     <div class="rest-row">
       <div class="rest-time">
@@ -2952,6 +3056,7 @@
       if (tab === "corpo") renderBodyTab();
       if (tab === "fotos") renderPhotosGallery();
       if (tab === "analises") renderAnalysisTab();
+      syncSessionChrome();
       window.scrollTo({ top: 0, behavior: "instant" });
     }
 
@@ -3218,6 +3323,7 @@
 
       listView.classList.remove("hidden");
       activeView.classList.add("hidden");
+      syncSessionChrome();
       renderPlanCard();
       renderPresetsList();
 
@@ -3530,11 +3636,82 @@
       return Math.round(vol);
     }
 
+    /* ---------- Treino ativo: lista compacta + painel fixo da série ---------- */
+    const SET_TYPE_NAMES = { N: "Normal", W: "Aquecimento", D: "Drop", F: "Falha" };
+    const numBR = v => String(Math.round((Number(v) || 0) * 100) / 100).replace(".", ",");
+
+    // Mostra/esconde o painel e as abas conforme o treino ativo está na tela
+    function syncSessionChrome() {
+      const on = !!activeSession && currentTab === "treinos";
+      document.body.classList.toggle("in-session", on);
+      const panel = document.getElementById("set-panel");
+      if (panel) panel.classList.toggle("hidden", !on);
+      if (on) requestAnimationFrame(measureSetPanel);
+    }
+    function measureSetPanel() {
+      const panel = document.getElementById("set-panel");
+      if (panel && !panel.classList.contains("hidden")) document.documentElement.style.setProperty("--panel-h", panel.offsetHeight + "px");
+    }
+    window.addEventListener("resize", measureSetPanel);
+
+    function firstOpenSet(fromEi = 0, fromSi = -1) {
+      const exs = activeSession.exercises;
+      for (let k = 0; k < exs.length; k++) {
+        const ei = (fromEi + k) % exs.length;
+        const start = k === 0 ? fromSi + 1 : 0;
+        for (let si = start; si < exs[ei].sets.length; si++) if (!exs[ei].sets[si].done) return { ei, si };
+      }
+      // volta ao começo do exercício inicial (séries antes do ponto de partida)
+      for (let si = 0; si <= fromSi && si < (exs[fromEi]?.sets.length || 0); si++) if (!exs[fromEi].sets[si].done) return { ei: fromEi, si };
+      return null;
+    }
+    // Série selecionada no painel; sem seleção válida, a primeira série não feita
+    function getCursor() {
+      const c = activeSession.cursor;
+      if (c && activeSession.exercises[c.ei]?.sets[c.si]) return c;
+      activeSession.cursor = firstOpenSet();
+      return activeSession.cursor;
+    }
+    function selectSet(ei, si) {
+      activeSession.cursor = { ei, si };
+      vibrate(8);
+      persistActiveSession();
+      renderActiveWorkout();
+    }
+    function selectExercise(ei) {
+      const ex = activeSession.exercises[ei];
+      const si = ex.sets.findIndex(s => !s.done);
+      selectSet(ei, si >= 0 ? si : 0);
+    }
+
+    function lastTimeText(ex) {
+      const last = getLastExerciseLog(ex.name, activeSession.workoutId);
+      if (!last) return "";
+      const sets = (last.sets || []).filter(st => st.type !== "W");
+      const list = sets.length ? sets : [last];
+      const ul = unitLabel(ex);
+      const ws = [...new Set(list.map(st => Number(st.weight) || 0))];
+      if (ws.length === 1) return `${ws[0] > 0 ? numBR(ws[0]) + " kg × " : ""}${list.map(st => Number(st.reps) || 0).join(", ")}${ul !== "reps" ? " " + ul : ""}`;
+      return list.map(st => `${numBR(st.weight)}×${Number(st.reps) || 0}`).join(", ");
+    }
+
+    function setChipLabel(ex, st) {
+      const w = Number(st.weight) || 0, ul = unitLabel(ex);
+      const tag = st.type !== "N" ? `<sup>${st.type === "W" ? "AQ" : st.type}</sup>` : "";
+      return `${tag}${w > 0 ? numBR(w) + "×" : ""}${Number(st.reps) || 0}${ul !== "reps" ? ul : ""}`;
+    }
+
     function renderActiveWorkout() {
       if (!activeSession) return;
       document.getElementById("active-title").textContent = activeSession.workoutName;
       document.getElementById("active-volume").textContent = `${fmtNum(calcActiveVolume())} kg vol.`;
+      const allSets = activeSession.exercises.flatMap(e => e.sets);
+      const doneSets = allSets.filter(st => st.done).length;
+      document.getElementById("active-progress").textContent = `${doneSets} de ${allSets.length} séries`;
+      document.getElementById("active-progress-bar").style.width = `${allSets.length ? Math.round(doneSets / allSets.length * 100) : 0}%`;
+      updateSoundButtons();
 
+      const cur = getCursor();
       const mode = activeSession.mode || "normal";
       const hasLegs = activeSession.exercises.some(e => e.muscle === "Pernas" && e.compound);
       const header = `
@@ -3549,67 +3726,144 @@
         </div>`;
 
       document.getElementById("active-exercises").innerHTML = header + activeSession.exercises.map((ex, ei) => {
-        const sug = computeOverloadSuggestion(ex, mode, activeSession.workoutId);
-        const firstW = ex.sets[0]?.weight || 0;
-        const eq = exEquipment(ex);
-        const showPlates = firstW > 0 && (eq === "barra" || eq === "legpress");
+        const isCur = cur && cur.ei === ei;
+        const nDone = ex.sets.filter(st => st.done).length;
+        const allDone = nDone === ex.sets.length;
         const ul = unitLabel(ex);
-        return `
-          <div class="card stack" style="gap:10px;">
-            <div class="row-between wrap">
-              <div>
-                <h3 class="card-title">${esc(ex.name)}</h3>
-                <p class="card-sub">${esc(ex.muscle)} • Alvo ${esc(ex.repRange)} ${ul} • Desc. ${ex.rest}s${ex._orig && ex._orig.name !== ex.name ? ` • no lugar de ${esc(ex._orig.name)}` : ""}</p>
-                ${ex.cue ? `<p class="info-note" style="margin:4px 0 0;">💡 ${esc(ex.cue)}</p>` : ""}
+        let extra = "";
+        if (isCur) {
+          const sug = computeOverloadSuggestion(ex, mode, activeSession.workoutId);
+          const firstW = ex.sets[0]?.weight || 0;
+          const eq = exEquipment(ex);
+          const showPlates = firstW > 0 && (eq === "barra" || eq === "legpress");
+          extra = `
+            <div class="sx-extra">
+              ${ex.cue ? `<p class="info-note" style="margin:0;">💡 ${esc(ex.cue)}</p>` : ""}
+              <div class="overload-box">
+                <div class="row-between wrap" style="gap:6px;">
+                  <div class="row wrap" style="gap:6px;">
+                    <span class="badge ${sug.tone}">${sug.badge}</span>
+                    <strong style="font-size:12.5px;">${sug.summary}</strong>
+                  </div>
+                  <button class="btn btn-primary btn-xs" onclick="applyOverload(${ei})">Aplicar sugestão</button>
+                </div>
+                <div style="font-size:11.5px; color:var(--muted);">${sug.reason}</div>
+                ${autoregHints(ex, mode).map(hn => `<div class="hint-line hint-${hn.tone}">${esc(hn.txt)}</div>`).join("")}
               </div>
-              <div class="row" style="gap:6px;">
-                ${showPlates ? `<button class="btn btn-outline btn-xs" onclick="openPlateCalculator(${firstW}, '${eq}')" title="Calcular Anilhas">🏋️ Anilhas</button>` : ""}
+              <div class="sx-tools">
+                ${showPlates ? `<button class="btn btn-outline btn-xs" onclick="openPlateCalculator(${firstW}, '${eq}')">🏋️ Anilhas</button>` : ""}
                 <button class="btn btn-soft btn-xs" onclick="startRestTimer(${ex.rest})">⏱ ${ex.rest}s</button>
+                <button class="btn btn-outline btn-xs" onclick="addActiveSet(${ei})">+ Série</button>
+                ${ex.sets.length > 1 ? `<button class="btn btn-outline btn-xs" onclick="removeActiveSet(${ei})">− Série</button>` : ""}
               </div>
-            </div>
-
-            <div class="overload-box">
-              <div class="row-between wrap" style="gap:6px;">
-                <div class="row wrap" style="gap:6px;">
-                  <span class="badge ${sug.tone}">${sug.badge}</span>
-                  <strong style="font-size:12.5px;">${sug.summary}</strong>
-                </div>
-                <button class="btn btn-primary btn-xs" onclick="applyOverload(${ei})">Aplicar sugestão</button>
+              <input type="text" class="input" style="min-height:38px; font-size:14px;" placeholder="Observação do exercício..." value="${esc(ex.note || "")}" onchange="activeSession.exercises[${ei}].note = this.value; persistActiveSession();" />
+            </div>`;
+        }
+        const showSets = isCur || !allDone;
+        return `
+          <div class="sx ${isCur ? "cur" : ""} ${allDone ? "dim" : ""}">
+            <div class="sx-head" onclick="selectExercise(${ei})">
+              <div style="min-width:0;">
+                <h4>${allDone ? "✓ " : ""}${esc(ex.name)}</h4>
+                ${showSets ? `<div class="sx-sub">${esc(ex.muscle)} • ${esc(ex.repRange)} ${ul} • ${ex.rest} s${ex._orig && ex._orig.name !== ex.name ? ` • no lugar de ${esc(ex._orig.name)}` : ""}</div>` : ""}
               </div>
-              <div style="font-size:11.5px; color:var(--muted);">${sug.reason}</div>
-              ${autoregHints(ex, mode).map(hn => `<div class="hint-line hint-${hn.tone}">${esc(hn.txt)}</div>`).join("")}
+              <span class="sx-count tabular">${nDone}/${ex.sets.length}</span>
             </div>
-
-            <div class="set-header-grid">
-              <div style="text-align:center;">Tipo</div>
-              <div style="text-align:center;">Kg</div>
-              <div style="text-align:center;">${ul === "reps" ? "Reps" : ul === "s" ? "Seg" : "Min"}</div>
-              <div style="text-align:center;">${effortLabel()}</div>
-              <div style="text-align:center;">Ok</div>
-            </div>
-
-            <div class="stack" style="gap:6px;">
-              ${ex.sets.map((s, si) => `
-                <div class="set-row ${s.done ? "done" : ""}">
-                  <button class="set-type-btn type-${s.type}" onclick="cycleSetType(${ei},${si})" title="N=Normal, W=Aquec., D=Drop, F=Falha">${s.type}</button>
-                  <input type="text" inputmode="decimal" class="set-input" value="${s.weight}" onchange="updateActiveSet(${ei},${si},'weight',this.value)" />
-                  <input type="text" inputmode="numeric" class="set-input" value="${s.reps}" onchange="updateActiveSet(${ei},${si},'reps',this.value)" />
-                  <select class="set-input" style="font-size:14px;" onchange="updateActiveSet(${ei},${si},'rir',this.value)">
-                    ${effortOptions(s.rir)}
-                  </select>
-                  <button class="check-btn ${s.done ? "done" : ""}" onclick="toggleActiveSet(${ei},${si})">✓</button>
-                </div>
-              `).join("")}
-            </div>
-
-            <div class="row-between" style="gap:8px;">
-              <button class="btn btn-outline btn-xs" style="flex:1;" onclick="addActiveSet(${ei})">+ Série</button>
-              ${ex.sets.length > 1 ? `<button class="btn btn-danger btn-xs" onclick="removeActiveSet(${ei})">− Série</button>` : ""}
-            </div>
-            <input type="text" class="input" style="min-height:38px; font-size:14px;" placeholder="Observação do exercício..." value="${esc(ex.note || "")}" onchange="activeSession.exercises[${ei}].note = this.value; persistActiveSession();" />
-          </div>
-        `;
+            ${showSets ? `<div class="sx-sets">${ex.sets.map((st, si) => `<button class="sx-set ${st.done ? "d" : ""} ${isCur && cur.si === si ? "c" : ""}" onclick="selectSet(${ei},${si})" aria-label="Série ${si + 1}">${setChipLabel(ex, st)}</button>`).join("")}</div>` : ""}
+            ${extra}
+          </div>`;
       }).join("");
+
+      renderSetPanel();
+      syncSessionChrome();
+    }
+
+    function renderSetPanel() {
+      const panel = document.getElementById("set-panel");
+      if (!panel || !activeSession) return;
+      const cur = getCursor();
+      if (!cur) {
+        panel.innerHTML = `
+          <div class="sp-head"><b>Todas as séries feitas 🎉</b></div>
+          <div class="sp-last">Confira as cargas na lista e finalize. Para fazer mais uma série, toque no exercício e use "+ Série".</div>
+          <button class="sp-mark" onclick="finishWorkoutSession()">Finalizar treino</button>`;
+        requestAnimationFrame(measureSetPanel);
+        return;
+      }
+      const ex = activeSession.exercises[cur.ei];
+      const st = ex.sets[cur.si];
+      const ul = unitLabel(ex);
+      const wStep = loadStep(ex);
+      const rStep = ul === "s" ? 5 : 1;
+      const last = lastTimeText(ex);
+      const sug = computeOverloadSuggestion(ex, activeSession.mode || "normal", activeSession.workoutId);
+      const rpe = appData.goals.effortScale === "rpe";
+      const rirBtns = [0, 1, 2, 3, 4].map(r => {
+        const on = r === 4 ? Number(st.rir) >= 4 : Number(st.rir) === r && st.rir !== null && st.rir !== undefined && st.rir !== "";
+        return `<button class="${on ? "on" : ""}" onclick="panelRir(${r})">${rpe ? (r === 4 ? "≤6" : 10 - r) : (r === 4 ? "4+" : r)}</button>`;
+      }).join("");
+      panel.innerHTML = `
+        <div class="sp-head">
+          <div class="sp-ttl"><b class="tabular">Série ${cur.si + 1}/${ex.sets.length}</b><span>${esc(ex.name)}</span></div>
+          <button class="sp-type type-${st.type}" onclick="cycleSetType(${cur.ei},${cur.si})" title="Normal, Aquecimento, Drop ou Falha">${SET_TYPE_NAMES[st.type] || "Normal"} ▾</button>
+        </div>
+        <div class="sp-last">${last ? `Última vez: <span class="tabular">${last}</span> • ` : "Primeira vez neste exercício • "}Sugestão: <span class="sug">${sug.summary}</span></div>
+        <div class="sp-grid">
+          <div class="sp-box">
+            <label for="sp-weight">Kg</label>
+            <input id="sp-weight" class="sp-val" type="text" inputmode="decimal" value="${numBR(st.weight)}" onchange="panelSet('weight', this.value)" onfocus="this.select()" />
+            <div class="sp-bb"><button onclick="panelStep('weight', ${-wStep})">−${numBR(wStep)}</button><button onclick="panelStep('weight', ${wStep})">+${numBR(wStep)}</button></div>
+          </div>
+          <div class="sp-box">
+            <label for="sp-reps">${ul === "reps" ? "Reps" : ul === "s" ? "Segundos" : "Minutos"}</label>
+            <input id="sp-reps" class="sp-val" type="text" inputmode="numeric" value="${numBR(st.reps)}" onchange="panelSet('reps', this.value)" onfocus="this.select()" />
+            <div class="sp-bb"><button onclick="panelStep('reps', ${-rStep})">−${rStep}</button><button onclick="panelStep('reps', ${rStep})">+${rStep}</button></div>
+          </div>
+        </div>
+        <div class="sp-rir"><span>${effortLabel()}</span>${rirBtns}</div>
+        <button class="sp-mark ${st.done ? "undo" : ""}" onclick="panelMark()">${st.done ? `↺ Desmarcar série ${cur.si + 1}` : `✓ Marcar série ${cur.si + 1}`}</button>`;
+      requestAnimationFrame(measureSetPanel);
+    }
+
+    // Mudou a carga de uma série ainda não feita: as próximas não feitas do mesmo tipo acompanham
+    function propagateWeight(ei, si) {
+      const sets = activeSession.exercises[ei].sets;
+      const st = sets[si];
+      if (st.done) return;
+      for (let k = si + 1; k < sets.length; k++) if (!sets[k].done && sets[k].type === st.type) sets[k].weight = st.weight;
+    }
+    function panelStep(field, delta) {
+      const c = getCursor(); if (!c) return;
+      const st = activeSession.exercises[c.ei].sets[c.si];
+      st[field] = Math.max(0, Math.round(((Number(st[field]) || 0) + delta) * 100) / 100);
+      if (field === "weight") propagateWeight(c.ei, c.si);
+      vibrate(8);
+      persistActiveSession();
+      renderActiveWorkout();
+    }
+    function panelSet(field, val) {
+      const c = getCursor(); if (!c) return;
+      updateActiveSet(c.ei, c.si, field, val);
+      if (field === "weight") propagateWeight(c.ei, c.si);
+      persistActiveSession();
+      renderActiveWorkout();
+    }
+    function panelRir(r) {
+      const c = getCursor(); if (!c) return;
+      activeSession.exercises[c.ei].sets[c.si].rir = r;
+      vibrate(8);
+      persistActiveSession();
+      renderSetPanel();
+    }
+    function panelMark() {
+      const c = getCursor(); if (!c) return;
+      const st = activeSession.exercises[c.ei].sets[c.si];
+      const marking = !st.done;
+      toggleActiveSet(c.ei, c.si);
+      // Marcou: o painel pula para a próxima série não feita
+      if (marking) activeSession.cursor = firstOpenSet(c.ei, c.si);
+      persistActiveSession();
+      renderActiveWorkout();
     }
 
     function applyOverload(ei) {
