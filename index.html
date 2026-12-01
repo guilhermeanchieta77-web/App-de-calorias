@@ -1162,6 +1162,7 @@
           <div class="row wrap" style="gap:8px;">
             <button class="btn btn-hero btn-sm" style="flex:1;" onclick="finishWorkoutSession()">Finalizar Treino</button>
             <button class="btn btn-sm" style="background:rgba(255,255,255,0.16); color:#fff;" onclick="confirmCancelSession()">Cancelar</button>
+            <button class="btn btn-sm" data-sound-btn style="background:rgba(255,255,255,0.16); color:#fff; min-width:44px;" onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
           </div>
         </div>
 
@@ -1419,7 +1420,7 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>14</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>15</strong></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
@@ -1470,6 +1471,7 @@
         <button class="btn btn-outline btn-xs" onclick="adjustRestTimer(15)" aria-label="Mais 15 segundos">+15</button>
         <button class="btn btn-soft btn-xs" id="rest-pause-btn" onclick="togglePauseRestTimer()">Pausar</button>
         <button class="btn btn-danger btn-xs" onclick="stopRestTimer()">Pular</button>
+        <button class="btn btn-outline btn-xs" data-sound-btn onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
       </div>
     </div>
   </div>
@@ -2087,24 +2089,56 @@
     }
     document.addEventListener("pointerdown", () => getAudioCtx(), { once: true });
 
-    function playBeep() {
+    // Sons do treino. Preferência por aparelho (não vai no backup): cada celular pode estar com fone ou não.
+    const SOUND_KEY = "musgo_fit_sound";
+    function soundOn() { return safeStorageGet(SOUND_KEY) !== "off"; }
+    function toggleSound() {
+      const on = !soundOn();
+      safeStorageSet(SOUND_KEY, on ? "on" : "off");
+      updateSoundButtons();
+      vibrate(10);
+      if (on) playTone("set");
+      showToast(on ? "Sons ligados." : "Sons desligados.");
+    }
+    function updateSoundButtons() {
+      const on = soundOn();
+      document.querySelectorAll("[data-sound-btn]").forEach(b => {
+        b.textContent = on ? "🔊" : "🔇";
+        b.setAttribute("aria-label", on ? "Desligar sons" : "Ligar sons");
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+
+    // Perfis: série marcada (tique curto), contagem 3-2-1, fim do descanso (dois tons), treino finalizado (três tons subindo)
+    const TONES = {
+      set:    { notes: [1320], len: 0.07, gap: 0, vol: 0.12, type: "triangle" },
+      count:  { notes: [660], len: 0.09, gap: 0, vol: 0.10, type: "sine" },
+      rest:   { notes: [880, 1174], len: 0.15, gap: 0.16, vol: 0.14, type: "sine" },
+      finish: { notes: [784, 988, 1318], len: 0.16, gap: 0.15, vol: 0.14, type: "sine" }
+    };
+    function playTone(kind = "rest") {
+      if (!soundOn()) return;
       try {
         const ctx = getAudioCtx();
+        const t = TONES[kind] || TONES.rest;
         if (!ctx) return;
-        [880, 1174].forEach((freq, i) => {
+        t.notes.forEach((freq, i) => {
+          const at = ctx.currentTime + i * t.gap;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = "sine";
+          osc.type = t.type;
           osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.14, ctx.currentTime + i * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.14);
+          gain.gain.setValueAtTime(t.vol, at);
+          gain.gain.exponentialRampToValueAtTime(0.001, at + t.len - 0.01);
           osc.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + i * 0.16);
-          osc.stop(ctx.currentTime + i * 0.16 + 0.15);
+          osc.start(at);
+          osc.stop(at + t.len);
         });
       } catch {}
     }
+    function playBeep() { playTone("rest"); }
+    updateSoundButtons();
 
     let toastTimer = null;
     function showToast(msg, type = "ok") {
@@ -3616,7 +3650,7 @@
       s.done = !s.done;
       s.doneAt = s.done ? Date.now() : null;
       vibrate(s.done ? 22 : 10);
-      if (s.done) startRestTimer(ex.rest || 90);
+      if (s.done) { playTone("set"); startRestTimer(ex.rest || 90); }
       persistActiveSession();
       renderActiveWorkout();
     }
@@ -3724,7 +3758,7 @@
       stopRestTimer();
       persistActiveSession();
       renderWorkoutsTab();
-      playBeep();
+      playTone("finish");
       vibrate(50);
 
       document.getElementById("celebration-body").innerHTML = `
@@ -3764,7 +3798,12 @@
     function tickRestTimer() {
       if (restPaused || !restEndAt) return;
       const left = Math.ceil((restEndAt - Date.now()) / 1000);
-      if (left !== restRemaining) { restRemaining = Math.max(0, left); updateRestDisplay(); }
+      if (left !== restRemaining) {
+        restRemaining = Math.max(0, left);
+        updateRestDisplay();
+        // Contagem 3-2-1 (só enquanto o app está na tela; com o app em segundo plano o navegador não toca)
+        if (left >= 1 && left <= 3 && !document.hidden) playTone("count");
+      }
       if (left <= 0) {
         stopRestTimer();
         playBeep();

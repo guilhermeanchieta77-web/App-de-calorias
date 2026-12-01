@@ -139,6 +139,35 @@ function check(name, ok, extra = "") {
   console.log("Telas novas");
   await p.evaluate(() => { appData = normalizeData(getDemoData()); saveData(); switchTab("corpo"); switchTab("hoje"); switchTab("analises"); openSwapSheet("Supino Reto Barra", "Peito"); });
   check("folha de troca abre com sugestões", await p.evaluate(() => document.querySelectorAll("#swap-body button").length > 0));
+  console.log("Sons do treino");
+  await p.evaluate(() => {
+    appData = normalizeData(getDemoData()); saveData();
+    window.__tones = []; window.__ctxCalls = 0;
+    const origTone = playTone, origCtx = getAudioCtx;
+    window.playTone = k => { __tones.push(k); origTone(k); };
+    window.getAudioCtx = () => { __ctxCalls++; return origCtx(); };
+    safeStorageSet("musgo_fit_sound", "on");
+    startWorkoutSession(appData.workouts[0].id, true);
+    toggleActiveSet(0, 0);
+    restEndAt = Date.now() + 3200; // descanso curto para ouvir a contagem e o fim
+  });
+  await p.waitForTimeout(3800);
+  const snd = await p.evaluate(() => ({ tones: __tones.slice(), ctx: __ctxCalls }));
+  check("marcar série toca o tique", snd.tones[0] === "set", JSON.stringify(snd.tones));
+  check("contagem 3-2-1 e fim do descanso", snd.tones.filter(t => t === "count").length === 3 && snd.tones.includes("rest"), JSON.stringify(snd.tones));
+  const off = await p.evaluate(() => {
+    toggleSound();
+    const before = __ctxCalls;
+    toggleActiveSet(0, 1);
+    const btn = document.querySelector("[data-sound-btn]").textContent;
+    const r = { silent: __ctxCalls === before, stored: localStorage.getItem("musgo_fit_sound"), btn };
+    toggleSound();
+    stopRestTimer();
+    return r;
+  });
+  check("botão desliga os sons e guarda a escolha", off.silent && off.stored === "off" && off.btn === "🔇", JSON.stringify(off));
+  check("finalizar treino toca a fanfarra", await p.evaluate(() => { __tones = []; finishWorkoutSession(); return __tones.includes("finish"); }));
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();
