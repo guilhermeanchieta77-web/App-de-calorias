@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+}
+
+// O app web fica na raiz do repositório (index.html, icons/). Ele é copiado para dentro do APK,
+// então o APK funciona sozinho, sem abrir o site.
+def webRoot = rootProject.file('..')
+
+// Versão do APK = número do cache do service worker (const CACHE = "musgo-fit-vN"),
+// para andar junto com o rótulo "Versão do app".
+def swText = new File(webRoot, 'sw.js').text
+def m = (swText =~ /musgo-fit-v(\d+)/)
+def appVersion = m.find() ? m.group(1).toInteger() : 1
+
+// Chave de assinatura: android/keystore.properties (fora do Git)
+def ksFile = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'com.xietazfit.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.xietazfit.app'
+        minSdk 24
+        targetSdk 35
+        versionCode appVersion
+        versionName String.valueOf(appVersion)
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDirs += layout.buildDirectory.dir('generated/webapp')
+    }
+}
+
+// Copia o app web para os assets e injeta a ponte com o Android antes de qualquer script do app
+def prepareWebApp = tasks.register('prepareWebApp', Sync) {
+    into layout.buildDirectory.dir('generated/webapp/www')
+    filteringCharset = 'UTF-8'
+    from(webRoot) {
+        include 'index.html', 'manifest.webmanifest', 'icons/**'
+        filesMatching('index.html') {
+            filter { String line ->
+                line.contains('<meta charset') ? line + '\n  <script src="android-bridge.js" charset="utf-8"></script>' : line
+            }
+        }
+    }
+    from('src/main/bridge') { include 'android-bridge.js' }
+    inputs.file(new File(webRoot, 'sw.js'))
+}
+
+tasks.named('preBuild') { dependsOn prepareWebApp }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

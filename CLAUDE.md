@@ -18,6 +18,18 @@ O dono usa o app em dois celulares (um iPhone e um Android Samsung), instalado n
 - `.claude/agents/revisor-mobile.md`: subagente que revisa o visual em 390px, claro e escuro.
 - `tests/prints.js`: tira prints de todas as abas (claro e escuro) e aponta rolagem horizontal.
 
+## APK Android (pasta `android/`)
+
+APK autossuficiente: o `index.html` e os ícones vão dentro do APK (assets/www) e rodam num WebView, sem abrir o site e sem internet.
+
+- `android/app/build.gradle` copia o app web da raiz e injeta `android-bridge.js` logo após o `<meta charset>`. O versionCode do APK vem do número em `sw.js` (`musgo-fit-vN`).
+- `android/app/src/main/bridge/android-bridge.js`: faz `navigator.share`, downloads `<a download>`, `window.print`, copiar texto, cor das barras e o botão voltar funcionarem no Android.
+- `MainActivity.java` serve os arquivos em `https://appassets.androidplatform.net/www/index.html`. NUNCA mudar esse endereço, o `applicationId` (`com.xietazfit.app`) nem a chave de assinatura: os dados do APK ficam presos a eles.
+- Os dados do APK são separados dos do Chrome/site. Para passar de um para o outro: Compartilhar backup → Restaurar JSON (ou Mesclar JSON).
+- Chave: `android/xietazfit.keystore` + `android/keystore.properties` (fora do Git; o dono guarda uma cópia). Sem ela não dá para atualizar o APK instalado.
+- Gerar: `cd android && ./gradlew assembleRelease` (precisa do SDK do Android em `local.properties`; o SDK vem de dl.google.com). Saída: `android/app/build/outputs/apk/release/app-release.apk`.
+- Cada versão nova do app precisa de um APK novo (o APK não se atualiza sozinho).
+
 ## Regras que não podem ser quebradas
 
 - NUNCA renomear as chaves de armazenamento: `musgo_fit_pro_v3` (STORAGE_KEY), `musgo_fit_active_session` (ACTIVE_KEY), `musgo_fit_theme` e o banco de fotos `MusgoFitDB` (PHOTO_DB_NAME). Elas têm o nome antigo do app de propósito; trocar faz os celulares "perderem" todos os dados.
