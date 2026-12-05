@@ -706,6 +706,11 @@
     .sp-type.type-F { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
     .sp-last { font-size: 12.5px; color: var(--text-soft); margin-top: 3px; line-height: 1.35; }
     .sp-last .sug { color: var(--success); font-weight: 800; }
+    .sp-adj { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 6px 8px; border-radius: 10px; background: var(--success-soft); }
+    .sp-adj-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--text-soft); line-height: 1.3; }
+    .sp-adj-txt b { font-size: 14px; color: var(--success); }
+    .sp-adj-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11px; }
+    .sp-adj-ok { font-size: 12px; font-weight: 700; color: var(--success); white-space: nowrap; }
     .sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .sp-box { border: 1px solid var(--border-strong); border-radius: 14px; padding: 6px; }
     .sp-box label { display: block; text-align: center; font-size: 10.5px; font-weight: 900; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -3327,8 +3332,36 @@
       } catch {}
     }
 
+    /* ---------- Tela acesa durante o treino ---------- */
+    // APK: flag nativa (o WebView não tem a Wake Lock API). Navegador/iPhone: Wake Lock API.
+    // O navegador solta o bloqueio ao sair do app; ao voltar, pedimos de novo.
+    let wakeLockSentinel = null, wakeLockPending = false, nativeScreenOn = null;
+    function syncWakeLock() {
+      const want = !!activeSession;
+      const B = window.XietazAndroid;
+      if (B && typeof B.keepScreenOn === "function") {
+        if (nativeScreenOn !== want) { try { B.keepScreenOn(want); nativeScreenOn = want; } catch {} }
+        return;
+      }
+      if (!("wakeLock" in navigator)) return;
+      if (!want) {
+        if (wakeLockSentinel) { const w = wakeLockSentinel; wakeLockSentinel = null; w.release().catch(() => {}); }
+        return;
+      }
+      if (wakeLockSentinel || wakeLockPending || document.hidden) return;
+      wakeLockPending = true;
+      navigator.wakeLock.request("screen").then(w => {
+        wakeLockPending = false;
+        if (!activeSession) { w.release().catch(() => {}); return; }
+        wakeLockSentinel = w;
+        w.addEventListener("release", () => { if (wakeLockSentinel === w) wakeLockSentinel = null; });
+      }).catch(() => { wakeLockPending = false; });
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncWakeLock(); });
+
     const ACTIVE_KEY = "musgo_fit_active_session";
     function persistActiveSession() {
+      syncWakeLock();
       try {
         if (!activeSession) { window.localStorage.removeItem(ACTIVE_KEY); return; }
         const rest = restEndAt || restPaused ? { endAt: restEndAt, paused: restPaused, remaining: restRemaining } : null;
@@ -3353,6 +3386,7 @@
         } else if (rest && rest.endAt && rest.endAt > Date.now()) {
           startRestTimer(Math.ceil((rest.endAt - Date.now()) / 1000));
         }
+        syncWakeLock();
         showToast(stale ? `Treino de ${fmtDate(sess.startDate || todayISO())} ainda aberto: finalize ou cancele.` : "Treino em andamento restaurado.", stale ? "error" : "ok");
       } catch {}
     }
@@ -3568,6 +3602,7 @@
             weight: Number(ex.weight) || 0,
             step: ex.step || null,
             note: "",
+            targetRir: rir,
             sets: Array.from({ length: nSets }, () => ({
               type: "N",
               weight: Number(sug.weight) || 0,
@@ -3731,6 +3766,83 @@
       selectSet(ei, si >= 0 ? si : 0);
     }
 
+    /*
+     * Ajuste da próxima série pela série anterior desta sessão (estimativa).
+     * Usa carga, reps e RIR marcados: capacidade = reps + RIR; 1RM estimado por Epley.
+     * Só sugere mudar a carga se a diferença passar de um salto; senão ajusta as reps.
+     */
+    function intraSetSuggestion(ex, si) {
+      if (!activeSession || (activeSession.mode || "normal") !== "normal" || isTimed(ex)) return null;
+      const st = ex.sets[si];
+      if (!st || st.done || st.type === "W" || st.type === "D") return null;
+      let prev = null;
+      for (let k = si - 1; k >= 0; k--) {
+        const p = ex.sets[k];
+        if (p.done && (p.type === "N" || p.type === "F") && (Number(p.reps) || 0) > 0) { prev = p; break; }
+      }
+      if (!prev) return null;
+      const range = parseRepRange(ex.repRange || "8-12");
+      const tRir = ex.targetRir != null ? Number(ex.targetRir) : 2;
+      const pw = Number(prev.weight) || 0, pr = Number(prev.reps) || 0;
+      const hasRir = prev.rir !== null && prev.rir !== undefined && prev.rir !== "";
+      const prir = hasRir ? Math.min(5, Number(prev.rir)) : null;
+      const tReps = Math.min(range.max, Math.max(range.min, Number(st.reps) || range.min));
+      const step = loadStep(ex);
+      const fatigue = 0.5; // de uma série para a outra costuma cair ~0,5–1 rep com a mesma carga
+      const out = (weight, reps, why) => ({ weight, reps, why, same: weight === (Number(st.weight) || 0) && reps === (Number(st.reps) || 0) });
+
+      // Sem RIR marcado: só dá para olhar as reps
+      if (!hasRir) {
+        if (pw > 0 && pr < range.min) {
+          const nw = Math.max(0, roundToStep(pw - step, step));
+          return out(nw, tReps, `Série anterior ficou abaixo da faixa (${pr} reps). Tire um salto de carga.`);
+        }
+        return null;
+      }
+      const capacity = pr + prir; // reps possíveis com a carga anterior
+      // Peso corporal ou sem carga: ajusta só as reps
+      if (pw <= 0) {
+        const reps = Math.max(1, Math.round(capacity - tRir - fatigue));
+        return out(0, reps, `Série anterior: ${pr} reps com ${effortText(prir)}. Para ${effortText(tRir)}, busque ${reps} reps.`);
+      }
+      const e1 = pw * (1 + capacity / 30);
+      const ideal = e1 / (1 + (tReps + tRir + fatigue) / 30);
+      const delta = ideal - pw;
+      if (Math.abs(delta) < step) {
+        const reps = Math.max(1, Math.min(range.max + 2, Math.round(capacity - tRir - fatigue)));
+        if (reps < range.min) {
+          const nw = Math.max(0, roundToStep(pw - step, step));
+          return out(nw, tReps, `Com ${fmtKg(pw)} sobrariam só ${reps} reps para ${effortText(tRir)}. Tire um salto de carga.`);
+        }
+        return out(pw, reps, `Série anterior: ${fmtKg(pw)} × ${pr} com ${effortText(prir)}. Mantenha a carga e busque ${reps} reps.`);
+      }
+      // Muda no máximo 2 saltos (subindo) ou ~15% (descendo) por série
+      const steps = delta > 0 ? Math.min(2, Math.floor(delta / step)) : -Math.min(Math.max(1, Math.floor(pw * 0.15 / step)), Math.ceil(-delta / step));
+      const nw = Math.max(0, roundToStep(pw + steps * step, step));
+      const why = delta > 0
+        ? `Série anterior sobrou carga: ${fmtKg(pw)} × ${pr} com ${effortText(prir)} (alvo ${effortText(tRir)}). Suba ${steps > 1 ? "dois saltos" : "um salto"}.`
+        : `Série anterior pesou mais que o alvo: ${fmtKg(pw)} × ${pr} com ${effortText(prir)} (alvo ${effortText(tRir)}). Reduza a carga.`;
+      return out(nw, tReps, why);
+    }
+    function effortText(rir) {
+      const r = Number(rir);
+      return appData.goals.effortScale === "rpe" ? `RPE ${r >= 4 ? "≤6" : 10 - r}` : `RIR ${r >= 4 ? "4+" : r}`;
+    }
+    function applyIntraSuggestion() {
+      const c = getCursor(); if (!c) return;
+      const ex = activeSession.exercises[c.ei];
+      const sug = intraSetSuggestion(ex, c.si);
+      if (!sug) return;
+      const st = ex.sets[c.si];
+      st.weight = sug.weight;
+      st.reps = sug.reps;
+      // as próximas séries não feitas do mesmo tipo acompanham a carga
+      propagateWeight(c.ei, c.si);
+      vibrate(15);
+      persistActiveSession();
+      renderActiveWorkout();
+    }
+
     function lastTimeText(ex) {
       const last = getLastExerciseLog(ex.name, activeSession.workoutId);
       if (!last) return "";
@@ -3844,6 +3956,7 @@
       const rStep = ul === "s" ? 5 : 1;
       const last = lastTimeText(ex);
       const sug = computeOverloadSuggestion(ex, activeSession.mode || "normal", activeSession.workoutId);
+      const intra = intraSetSuggestion(ex, cur.si);
       const rpe = appData.goals.effortScale === "rpe";
       const rirBtns = [0, 1, 2, 3, 4].map(r => {
         const on = r === 4 ? Number(st.rir) >= 4 : Number(st.rir) === r && st.rir !== null && st.rir !== undefined && st.rir !== "";
@@ -3854,7 +3967,10 @@
           <div class="sp-ttl"><b class="tabular">Série ${cur.si + 1}/${ex.sets.length}</b><span>${esc(ex.name)}</span></div>
           <button class="sp-type type-${st.type}" onclick="cycleSetType(${cur.ei},${cur.si})" title="Normal, Aquecimento, Drop ou Falha">${SET_TYPE_NAMES[st.type] || "Normal"} ▾</button>
         </div>
-        <div class="sp-last">${last ? `Última vez: <span class="tabular">${last}</span> • ` : "Primeira vez neste exercício • "}Sugestão: <span class="sug">${sug.summary}</span></div>
+        ${intra ? `<div class="sp-adj">
+          <div class="sp-adj-txt"><span>Ajuste pela série anterior <small>(estimativa)</small></span><b class="tabular">${intra.weight > 0 ? numBR(intra.weight) + " kg × " : ""}${intra.reps} reps</b><small class="sp-adj-why">${esc(intra.why)}</small></div>
+          ${intra.same ? `<span class="sp-adj-ok">✓ Já está</span>` : `<button class="btn btn-primary btn-xs" onclick="applyIntraSuggestion()">Usar</button>`}
+        </div>` : `<div class="sp-last">${last ? `Última vez: <span class="tabular">${last}</span> • ` : "Primeira vez neste exercício • "}Sugestão: <span class="sug">${sug.summary}</span></div>`}
         <div class="sp-grid">
           <div class="sp-box">
             <label for="sp-weight">Kg</label>

@@ -230,6 +230,54 @@ function check(name, ok, extra = "") {
   check("alarme já tocado no Android não toca de novo no app", nat.paradoSemSom, JSON.stringify(nat));
   check("pular no app cancela o alarme do Android", nat.cancelou, JSON.stringify(nat));
 
+  console.log("Tela acesa e ajuste série a série");
+  const tela = await p.evaluate(async () => {
+    const calls = [];
+    window.XietazAndroid = { keepScreenOn: on => calls.push(on) };
+    appData = normalizeData(getDemoData()); saveData();
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    const ligou = calls[calls.length - 1] === true;
+    activeSession = null; persistActiveSession();
+    const desligou = calls[calls.length - 1] === false;
+    delete window.XietazAndroid; switchTab("hoje");
+    return { ligou, desligou };
+  });
+  check("tela fica acesa durante o treino (APK)", tela.ligou, JSON.stringify(tela));
+  check("tela volta ao normal ao sair do treino (APK)", tela.desligou, JSON.stringify(tela));
+
+  const adj = await p.evaluate(() => {
+    appData = normalizeData(getDemoData()); appData.goals.effortScale = "rir"; saveData();
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    activeSession.mode = "normal";
+    const ei = activeSession.exercises.findIndex(e => !isTimed(e) && e.sets.length >= 2 && (Number(e.weight) || 0) > 0);
+    const ex = activeSession.exercises[ei];
+    ex.repRange = "8-12"; ex.targetRir = 2; ex.step = 2.5;
+    const set = (w, r, rir) => { Object.assign(ex.sets[0], { type: "N", weight: w, reps: r, rir, done: true }); Object.assign(ex.sets[1], { type: "N", weight: w, reps: 8, done: false }); };
+    const r = {};
+    r.semAnterior = intraSetSuggestion(ex, 0) === null;
+    set(60, 8, 2);  r.noAlvo = intraSetSuggestion(ex, 1);      // no alvo: mantém a carga
+    set(60, 12, 5); r.facil = intraSetSuggestion(ex, 1);       // sobrou muito: sobe
+    set(60, 6, 0);  r.pesado = intraSetSuggestion(ex, 1);      // falha abaixo da faixa: desce
+    set(60, 8, null); r.semRir = intraSetSuggestion(ex, 1);    // sem RIR e na faixa: nada a sugerir
+    set(60, 12, 5);
+    activeSession.cursor = { ei, si: 1 }; renderActiveWorkout();
+    r.painel = document.getElementById("set-panel").textContent.includes("Ajuste pela série anterior");
+    applyIntraSuggestion();
+    r.aplicou = ex.sets[1].weight === r.facil.weight;
+    activeSession.mode = "deload"; r.deload = intraSetSuggestion(ex, 1) === null;
+    activeSession = null; persistActiveSession(); switchTab("hoje");
+    return r;
+  });
+  check("sem série anterior não há ajuste", adj.semAnterior, JSON.stringify(adj));
+  check("série no alvo mantém a carga", adj.noAlvo && adj.noAlvo.weight === 60, JSON.stringify(adj.noAlvo));
+  check("série fácil sobe no máximo 2 saltos", adj.facil && adj.facil.weight > 60 && adj.facil.weight <= 65, JSON.stringify(adj.facil));
+  check("série pesada demais reduz a carga", adj.pesado && adj.pesado.weight < 60, JSON.stringify(adj.pesado));
+  check("sem RIR marcado e na faixa não sugere", adj.semRir === null, JSON.stringify(adj.semRir));
+  check("painel mostra o ajuste e o botão aplica", adj.painel && adj.aplicou, JSON.stringify(adj));
+  check("deload não ajusta série a série", adj.deload, JSON.stringify(adj));
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();

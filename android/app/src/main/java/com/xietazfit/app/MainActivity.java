@@ -23,6 +23,7 @@ import android.provider.MediaStore;
 import android.print.PrintManager;
 import android.util.Base64;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -526,6 +527,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setDark(boolean dark) {
             runOnUiThread(() -> applyBarColors(dark));
+        }
+
+        // Tela acesa durante o treino (o WebView não tem a Wake Lock API).
+        // A flag só vale com o app na tela; ao sair dele, o Android apaga a tela normalmente.
+        @JavascriptInterface
+        public void keepScreenOn(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
         }
     }
 

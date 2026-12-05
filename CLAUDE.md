@@ -37,6 +37,11 @@ APK autossuficiente: o `index.html` e os ícones vão dentro do APK (assets/www)
 - `android-bridge.js` vem sempre do APK. Mudanças na parte Android (Java, ponte, permissões) ainda exigem APK novo; mudanças só no `index.html` chegam sozinhas depois de publicadas na `main`.
 - O `WebUpdater` é Java puro: dá para testar no computador com `javac` e um servidor local.
 
+### Tela acesa no treino
+
+- Com um treino aberto, `syncWakeLock` (chamada em `persistActiveSession`) mantém a tela ligada: no APK via `XietazAndroid.keepScreenOn(bool)` (o WebView não tem a Wake Lock API); no navegador/iPhone via `navigator.wakeLock`, pedida de novo ao voltar ao app.
+- O APK antigo não tem `keepScreenOn`: nele o app tenta a Wake Lock API, que o WebView não oferece. Funciona só depois de instalar o APK novo.
+
 ### Alarme do descanso (`RestAlarm.java`, `RestReceiver.java`)
 
 - O app chama `XietazAndroid.scheduleRest(fimMs, texto, som)` / `cancelRest()` (em `syncNativeRest`) e lê `restState()` a cada tique (`pullNativeRest`).
