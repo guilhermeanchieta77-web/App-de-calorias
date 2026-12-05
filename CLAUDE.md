@@ -17,6 +17,7 @@ O dono usa o app em dois celulares (um iPhone e um Android Samsung), instalado n
 - `.claude/skills/novo-dado`: checklist para dados novos funcionarem na mesclagem.
 - `.claude/agents/revisor-mobile.md`: subagente que revisa o visual em 390px, claro e escuro.
 - `tests/prints.js`: tira prints de todas as abas (claro e escuro) e aponta rolagem horizontal.
+- `planilha/Codigo.gs` + `planilha/LEIA-ME.md`: Apps Script da sincronização com Google Planilhas e o passo a passo para o dono publicar.
 
 ## APK Android (pasta `android/`)
 
@@ -74,6 +75,16 @@ Ao criar um campo novo em `appData`:
 6. Acrescentar um teste de mesclagem em `tests/run.js`.
 
 Prefixos em uso: `w:` fichas, `h:` treinos, `m:` avaliações, `ph:` fotos, `jj:` jiu-jitsu, `plh:` histórico de planos, `wl:` pesagens, `c:` cardio.
+
+### Sincronização com Google Planilhas (`cloudSync`)
+
+- Opcional. O dono publica `planilha/Codigo.gs` como App da Web numa planilha sua e cola o endereço (`.../exec`) e a senha (`TOKEN`) em Análises > Backup & Dados.
+- Fluxo: `get` → `mergeAppData(appData, remoto)` → `put` com `baseRev`. Se outro celular gravou no meio, o script responde `conflito` e o app repete (até 3 vezes). Sem diferença, não grava.
+- Dispara ao abrir, ao voltar ao app (2 min desde a última), 15 s depois de cada `saveData` (`scheduleCloudSync`), ao sair do app com envio pendente e no evento `online`. Nunca com treino aberto.
+- Endereço, senha e status ficam na chave `musgo_fit_cloud_sync` (só deste aparelho, fora do `appData`). `lastBackupAt`/`lastMergeAt` não vão para a planilha (`cloudPayload`).
+- A planilha guarda o JSON em pedaços na aba oculta `_dados`; as outras abas são espelho só para leitura, reescrito a cada envio. Campo novo em `appData` que deva aparecer na planilha: acrescentar em `mirror_` no `Codigo.gs`.
+- Fotos não vão. Mudanças no `Codigo.gs` exigem o dono publicar nova versão da implantação (mesmo endereço).
+- Requisições usam `Content-Type: text/plain` para evitar a consulta prévia de CORS, que o Apps Script não responde.
 
 ## Publicar uma versão
 

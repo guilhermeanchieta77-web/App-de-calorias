@@ -1527,11 +1527,15 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>19</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>20</strong></p>
           <p id="auto-backup-status" class="info-note hidden" style="margin:6px 0 0;"></p>
           <p id="android-rest-setup" class="info-note hidden" style="margin:6px 0 0;">Alarme do descanso com a tela apagada: <button class="btn btn-outline btn-xs" onclick="window.XietazAndroid && XietazAndroid.openRestSetup()">Configurar permissões</button></p>
         </div>
-        <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
+        <div class="overload-box" id="cloud-box">
+          <strong style="font-size:13px;">Sincronizar com Google Planilhas</strong>
+          <div id="cloud-panel" class="stack" style="gap:8px;"></div>
+        </div>
+        <div class="info-note"><strong>Dois celulares sem planilha:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
         <label class="row" style="font-size:13px; font-weight:700; cursor:pointer;">
           <input type="checkbox" id="backup-include-photos" />
           <span>Incluir fotos do IndexedDB no backup JSON</span>
@@ -2486,6 +2490,8 @@
     }
 
     let storageWriteOk = true;
+    // Sincronização com a planilha (ver seção "SINCRONIZAÇÃO COM GOOGLE PLANILHAS")
+    var cloudBusy = false, cloudTimer = null, cloudQuiet = false;
     function saveData(data = appData) {
       memoryFallbackData = data;
       try {
@@ -2495,6 +2501,7 @@
         if (storageWriteOk) showToast("Não foi possível salvar no aparelho. Exporte um backup!", "error");
         storageWriteOk = false;
       }
+      if (!cloudQuiet) scheduleCloudSync();
     }
 
     // Marcas usadas para mesclar dados de dois aparelhos
@@ -6231,6 +6238,224 @@
     }
 
     /* =========================================================================
+       SINCRONIZAÇÃO COM GOOGLE PLANILHAS
+       Um Apps Script na planilha do dono (planilha/Codigo.gs) guarda o appData
+       completo. Cada celular: lê → junta com mergeAppData → grava de volta.
+       O aparelho continua sendo a fonte principal: sem internet, tudo funciona
+       e a sincronização acontece na próxima vez que houver conexão.
+       Endereço, senha e status ficam só neste aparelho (fora do appData).
+       Fotos não vão para a planilha.
+       ========================================================================= */
+    const CLOUD_KEY = "musgo_fit_cloud_sync";
+    function cloudConfig() {
+      try { const v = JSON.parse(window.localStorage.getItem(CLOUD_KEY) || "null"); return v && v.url && v.token ? v : null; } catch { return null; }
+    }
+    function cloudSetConfig(v) {
+      try { if (v) window.localStorage.setItem(CLOUD_KEY, JSON.stringify(v)); else window.localStorage.removeItem(CLOUD_KEY); } catch {}
+    }
+    function cloudUpdate(patch) { const c = cloudConfig(); if (c) cloudSetConfig({ ...c, ...patch }); }
+
+    // Alterou algo: sincroniza 15 s depois (junta várias alterações seguidas num envio só)
+    function scheduleCloudSync() {
+      if (!cloudConfig()) return;
+      clearTimeout(cloudTimer);
+      cloudTimer = setTimeout(() => { cloudTimer = null; cloudSync("auto"); }, 15000);
+    }
+
+    async function cloudCall(cfg, body) {
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = setTimeout(() => ctrl && ctrl.abort(), 30000);
+      try {
+        // text/plain evita a consulta prévia (CORS) que o Apps Script não responde
+        const res = await fetch(cfg.url, {
+          method: "POST", redirect: "follow", signal: ctrl ? ctrl.signal : undefined,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ ...body, token: cfg.token })
+        });
+        const txt = await res.text();
+        let j = null;
+        try { j = JSON.parse(txt); } catch {}
+        if (!j || typeof j !== "object") throw new Error(/<html|<!doctype/i.test(txt) ? "acesso" : "resposta");
+        return j;
+      } finally { clearTimeout(timer); }
+    }
+
+    function cloudErrorText(code) {
+      return {
+        token: "a senha não confere com a do script",
+        "senha-padrao": "troque a senha no script (TOKEN) e publique de novo",
+        acesso: "o script precisa estar publicado com acesso \"Qualquer pessoa\"",
+        resposta: "o endereço não é do script do Xietaz Fit",
+        rede: "sem conexão com o Google",
+        tempo: "o Google demorou demais para responder",
+        conflito: "o outro celular estava gravando; tente de novo",
+        ocupado: "a planilha estava ocupada; tente de novo"
+      }[code] || `erro (${code})`;
+    }
+
+    // O que vai para a planilha: tudo, menos o que só vale para este aparelho
+    function cloudPayload(d) {
+      const { lastBackupAt, lastMergeAt, ...rest } = d;
+      // A aba Hoje cria o dia de hábitos zerado só por abrir: não é dado, fica de fora
+      const habits = {};
+      for (const [k, h] of Object.entries(d.habitsByDate || {})) {
+        if (h && !h.updatedAt && Object.values(h).every(v => !v)) continue;
+        habits[k] = h;
+      }
+      rest.habitsByDate = habits;
+      return rest;
+    }
+
+    // JSON com as chaves em ordem: compara conteúdo, não a ordem dos campos
+    function stableJSON(v) {
+      if (Array.isArray(v)) return "[" + v.map(stableJSON).join(",") + "]";
+      if (v && typeof v === "object") return "{" + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ":" + stableJSON(v[k])).join(",") + "}";
+      return JSON.stringify(v === undefined ? null : v);
+    }
+
+    function mergeAddedParts(added) {
+      const parts = [];
+      if (added.treinos) parts.push(`${added.treinos} treino(s)`);
+      if (added.medidas) parts.push(`${added.medidas} avaliação(ões)`);
+      if (added.fichas) parts.push(`${added.fichas} ficha(s)`);
+      if (added.dias) parts.push(`${added.dias} dia(s) de hábitos`);
+      if (added.pesagens) parts.push(`${added.pesagens} pesagem(ns)`);
+      if (added.cardio) parts.push(`${added.cardio} atividade(s) de cardio`);
+      return parts;
+    }
+
+    // Redesenha a aba atual sem voltar ao topo (quando chegam dados do outro celular)
+    function rerenderCurrentTab() {
+      const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      if (typing) return;
+      const y = window.scrollY;
+      switchTab(currentTab);
+      window.scrollTo({ top: y, behavior: "instant" });
+    }
+
+    async function cloudSync(reason = "auto") {
+      const manual = reason === "manual";
+      const cfg = cloudConfig();
+      if (!cfg) return false;
+      if (cloudBusy) { if (manual) showToast("Sincronização em andamento…"); else scheduleCloudSync(); return false; }
+      // Com treino aberto não mexe nos dados (sincroniza ao finalizar)
+      if (activeSession) { if (manual) showToast("Finalize o treino antes de sincronizar.", "error"); return false; }
+      if (navigator.onLine === false) { if (manual) showToast("Sem internet agora. Sincroniza quando a conexão voltar.", "error"); return false; }
+      clearTimeout(cloudTimer); cloudTimer = null;
+      cloudBusy = true;
+      renderCloudPanel();
+      let added = null, changed = false, sheetUrl = cfg.sheetUrl || "";
+      try {
+        for (let attempt = 0; ; attempt++) {
+          const got = await cloudCall(cfg, { action: "get" });
+          if (!got.ok) throw new Error(got.error || "resposta");
+          if (got.sheetUrl) sheetUrl = got.sheetUrl;
+          if (activeSession) return false;
+          const remote = got.data && typeof got.data === "object" ? got.data : null;
+          if (remote) {
+            const before = stableJSON(cloudPayload(appData));
+            const res = mergeAppData(appData, remote);
+            appData = res.data;
+            migratePlan();
+            if (stableJSON(cloudPayload(appData)) !== before) { changed = true; added = res.added; }
+          }
+          appData.lastMergeAt = new Date().toISOString();
+          cloudQuiet = true; saveData(); cloudQuiet = false;
+          const payload = cloudPayload(appData);
+          // A planilha já tem exatamente isto: nada a enviar
+          if (remote && stableJSON(cloudPayload(normalizeData(remote))) === stableJSON(payload)) break;
+          const put = await cloudCall(cfg, { action: "put", baseRev: got.rev, data: payload });
+          if (put.ok) break;
+          if (put.error !== "conflito" || attempt >= 2) throw new Error(put.error || "resposta");
+        }
+        // A cópia na planilha também é um backup (sem fotos)
+        appData.lastBackupAt = new Date().toISOString();
+        cloudQuiet = true; saveData(); cloudQuiet = false;
+        cloudUpdate({ lastSyncAt: Date.now(), lastError: null, sheetUrl });
+        if (changed) {
+          for (const ph of [...photosCache]) if (appData.deleted["ph:" + ph.id]) await removePhoto(ph.id);
+          if (photosCache.some(ph => appData.deleted["ph:" + ph.id])) await loadAllPhotos();
+          rerenderCurrentTab();
+        }
+        renderBackupAlert();
+        if (manual || (changed && added)) {
+          const parts = added ? mergeAddedParts(added) : [];
+          if (parts.length) showToast(`Sincronizado! Novos: ${parts.join(", ")}.`);
+          else if (manual) showToast("Sincronizado com a planilha!");
+        }
+        return true;
+      } catch (err) {
+        cloudQuiet = false;
+        const code = err && err.name === "AbortError" ? "tempo" : err instanceof TypeError ? "rede" : String((err && err.message) || "resposta");
+        cloudUpdate({ lastError: code, lastErrorAt: Date.now() });
+        if (manual) showToast("Não sincronizou: " + cloudErrorText(code) + ".", "error");
+        return false;
+      } finally {
+        cloudBusy = false;
+        renderCloudPanel();
+      }
+    }
+
+    function renderCloudPanel() {
+      const el = document.getElementById("cloud-panel");
+      if (!el) return;
+      const cfg = cloudConfig();
+      if (!cfg) {
+        el.innerHTML = `
+          <div class="info-note">Os dois celulares ficam iguais sozinhos e os dados aparecem numa planilha sua (pesagens, treinos, séries, cardio, avaliações e hábitos). Fotos não vão. Primeiro crie o script na planilha (passo a passo em <strong>planilha/LEIA-ME.md</strong> no GitHub do app); depois cole aqui o endereço e a senha.</div>
+          <input type="url" id="cloud-url" class="input" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input type="password" id="cloud-token" class="input" placeholder="Senha (a mesma do script)" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button class="btn btn-primary btn-sm" style="align-self:flex-start;" onclick="cloudConnect()">Conectar e sincronizar</button>`;
+        return;
+      }
+      const when = cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "ainda não";
+      const status = cloudBusy ? "Sincronizando…" : `Última sincronização: ${esc(when)}.`;
+      const err = !cloudBusy && cfg.lastError && (!cfg.lastSyncAt || (cfg.lastErrorAt || 0) > cfg.lastSyncAt)
+        ? ` <span style="color:var(--danger);">Falhou na última tentativa: ${esc(cloudErrorText(cfg.lastError))}.</span>` : "";
+      el.innerHTML = `
+        <div class="info-note">Ligada. Sincroniza ao abrir o app, ao voltar para ele e logo depois de cada alteração (com internet). ${status}${err}</div>
+        <div class="row wrap" style="gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="cloudSync('manual')" ${cloudBusy ? "disabled" : ""}>Sincronizar agora</button>
+          ${/^https:\/\/docs\.google\.com\//.test(cfg.sheetUrl || "") ? `<a class="btn btn-soft btn-sm" href="${esc(cfg.sheetUrl)}" target="_blank" rel="noopener">Abrir planilha</a>` : ""}
+          <button class="btn btn-outline btn-sm" onclick="cloudDisconnect()">Desconectar</button>
+        </div>`;
+    }
+
+    async function cloudConnect() {
+      const url = (document.getElementById("cloud-url")?.value || "").trim();
+      const token = (document.getElementById("cloud-token")?.value || "").trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return showToast("Cole o endereço do App da Web (começa com https://script.google.com e termina em /exec).", "error");
+      if (token.length < 12) return showToast("A senha precisa ter pelo menos 12 caracteres.", "error");
+      cloudSetConfig({ url, token, lastSyncAt: null, lastError: null });
+      const ok = await cloudSync("manual");
+      if (!ok && !cloudConfig()?.lastSyncAt) {
+        // Não funcionou na primeira vez: volta ao formulário com o que foi digitado
+        cloudSetConfig(null);
+        renderCloudPanel();
+        document.getElementById("cloud-url").value = url;
+        document.getElementById("cloud-token").value = token;
+      }
+    }
+
+    function cloudDisconnect() {
+      openConfirm("Desconectar da planilha?", "Este celular para de sincronizar. Os dados continuam aqui e na planilha.", () => {
+        clearTimeout(cloudTimer); cloudTimer = null;
+        cloudSetConfig(null);
+        renderCloudPanel();
+        showToast("Sincronização desligada neste celular.");
+      });
+    }
+
+    // Ao voltar para o app (2 min desde a última) e ao sair dele com alteração pendente
+    document.addEventListener("visibilitychange", () => {
+      const cfg = cloudConfig();
+      if (!cfg) return;
+      if (document.hidden) { if (cloudTimer) cloudSync("saida"); return; }
+      if (!cfg.lastSyncAt || Date.now() - cfg.lastSyncAt > 2 * 60000) cloudSync("volta");
+    });
+    window.addEventListener("online", () => { if (cloudConfig()) cloudSync("online"); });
+
+    /* =========================================================================
        PDF GERADO NO PRÓPRIO APP (funciona no iPhone instalado, onde não há impressão)
        Fontes padrão do PDF (Helvetica), texto em WinAnsi, sem bibliotecas externas.
        ========================================================================= */
@@ -7472,13 +7697,7 @@
         for (const ph of [...photosCache]) if (appData.deleted["ph:" + ph.id]) await removePhoto(ph.id);
         await loadAllPhotos();
         switchTab("hoje");
-        const parts = [];
-        if (added.treinos) parts.push(`${added.treinos} treino(s)`);
-        if (added.medidas) parts.push(`${added.medidas} avaliação(ões)`);
-        if (added.fichas) parts.push(`${added.fichas} ficha(s)`);
-        if (added.dias) parts.push(`${added.dias} dia(s) de hábitos`);
-        if (added.pesagens) parts.push(`${added.pesagens} pesagem(ns)`);
-        if (added.cardio) parts.push(`${added.cardio} atividade(s) de cardio`);
+        const parts = mergeAddedParts(added);
         if (newPhotos) parts.push(`${newPhotos} foto(s)`);
         showToast(parts.length ? `Mesclado! Novos: ${parts.join(", ")}.` : "Mesclado! Nada novo no arquivo.");
       });
@@ -7516,6 +7735,7 @@
     }
 
     function confirmRestoreDemo() {
+      if (cloudConfig()) return showToast("Desconecte a planilha antes de carregar o exemplo (senão ele vai para a planilha e para o outro celular).", "error");
       openConfirm("Carregar dados de exemplo?", "Seus treinos, medidas e hábitos atuais serão SUBSTITUÍDOS pelo exemplo. Faça um backup antes se tiver dados reais.", () => {
         appData = normalizeData(getDemoData());
         saveData();
@@ -7525,7 +7745,10 @@
     }
 
     function confirmClearAll() {
-      openConfirm("Apagar todos os dados?", "Fichas, histórico, medidas e hábitos serão apagados deste aparelho (as fotos são mantidas). Isso não pode ser desfeito.", () => {
+      const msg = "Fichas, histórico, medidas e hábitos serão apagados deste aparelho (as fotos são mantidas). " + (cloudConfig()
+        ? "Com a planilha conectada, eles voltam da planilha na próxima sincronização."
+        : "Isso não pode ser desfeito.");
+      openConfirm("Apagar todos os dados?", msg, () => {
         appData = getEmptyData();
         saveData();
         activeSession = null;
@@ -7545,7 +7768,9 @@
       restoreActiveSession();
       switchTab(activeSession ? "treinos" : "hoje");
       renderAutoBackupStatus();
+      renderCloudPanel();
       if (!activeSession) runAutoBackup("abertura");
+      setTimeout(() => cloudSync("abertura"), 1500);
       await loadAllPhotos();
       if (currentTab === "fotos") renderPhotosGallery();
     });

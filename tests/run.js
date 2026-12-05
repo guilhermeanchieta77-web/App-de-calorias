@@ -322,6 +322,150 @@ function check(name, ok, extra = "") {
   check("APK: falha ao gravar não conta como backup", ab.falhaOk, JSON.stringify(ab));
   check("iPhone: lembrete de backup ao finalizar treino após 7 dias", ab.lembreteIphone && ab.semAutoIphone, JSON.stringify(ab));
 
+  console.log("Sincronização com Google Planilhas");
+  {
+    // Servidor falso com as mesmas regras do planilha/Codigo.gs (senha, rev, conflito)
+    const URL_S = "https://script.google.com/macros/s/TESTE/exec";
+    const TOKEN = "senha-de-teste-123";
+    const srv = { rev: 0, data: null, puts: 0, forceConflict: 0 };
+    const handler = async route => {
+      const req = JSON.parse(route.request().postData() || "{}");
+      let body;
+      if (req.token !== TOKEN) body = { ok: false, error: "token" };
+      else if (req.action === "get") body = { ok: true, rev: srv.rev, data: srv.data, sheetUrl: "https://docs.google.com/spreadsheets/d/x/edit" };
+      else if (req.action === "put") {
+        if (srv.forceConflict > 0) { srv.forceConflict--; srv.rev++; }
+        if (req.baseRev !== srv.rev) body = { ok: false, error: "conflito", rev: srv.rev };
+        else { srv.data = JSON.parse(JSON.stringify(req.data)); srv.rev++; srv.puts++; body = { ok: true, rev: srv.rev }; }
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(body) });
+    };
+    const A = await newPage(), B = await newPage();
+    await A.route("https://script.google.com/**", handler);
+    await B.route("https://script.google.com/**", handler);
+    const setup = (pg, extra) => pg.evaluate(([u, t, extra]) => {
+      appData = normalizeData(getEmptyData());
+      const now = Date.now();
+      if (extra === "A") {
+        appData.measurements.push({ id: "m_s1", date: "2026-11-20", weight: 100, height: 180, updatedAt: now });
+        appData.workoutHistory.push({ id: "h_s1", date: "2026-11-21", workoutName: "A", durationMin: 50, exercises: [{ name: "Supino", muscle: "Peito", sets: [{ type: "N", weight: 80, reps: 8, rir: 2 }] }], updatedAt: now });
+      } else appData.weightLog.push({ id: "wl_s1", date: "2026-11-22", weight: 99.5, source: "manual", updatedAt: now });
+      cloudQuiet = true; saveData(); cloudQuiet = false;
+      localStorage.setItem("musgo_fit_cloud_sync", JSON.stringify({ url: u, token: t }));
+    }, [URL_S, TOKEN, extra]);
+    await A.waitForTimeout(1500); // passa a sincronização de abertura (ainda sem planilha conectada)
+    await setup(A, "A"); await setup(B, "B");
+
+    const okA1 = await A.evaluate(() => cloudSync("manual"));
+    check("primeiro celular envia tudo para a planilha", okA1 && srv.data && srv.data.measurements.length === 1 && srv.data.workoutHistory.length === 1 && !("lastBackupAt" in srv.data), JSON.stringify({ okA1, rev: srv.rev }));
+    const b = await B.evaluate(async () => { const ok = await cloudSync("manual"); return { ok, m: appData.measurements.length, h: appData.workoutHistory.length, wl: appData.weightLog.length, sheet: cloudConfig().sheetUrl, lastMerge: !!appData.lastMergeAt }; });
+    check("segundo celular recebe os dados do primeiro e envia os seus", b.ok && b.m === 1 && b.h === 1 && b.wl === 1 && srv.data.weightLog.length === 1, JSON.stringify(b));
+    check("guarda o link da planilha e marca a sincronização", b.sheet && b.lastMerge, JSON.stringify(b));
+    const a2 = await A.evaluate(async () => { await cloudSync("auto"); return appData.weightLog.length; });
+    check("primeiro celular recebe a pesagem do segundo", a2 === 1);
+
+    const puts = srv.puts;
+    await A.evaluate(() => cloudSync("auto"));
+    check("sem alteração, não regrava a planilha", srv.puts === puts, `${puts} → ${srv.puts}`);
+
+    // Exclusão no A não ressuscita no B
+    await A.evaluate(async () => { appData.measurements = []; markDeleted("m:m_s1"); cloudQuiet = true; saveData(); cloudQuiet = false; await cloudSync("auto"); });
+    const bm = await B.evaluate(async () => { await cloudSync("auto"); return appData.measurements.length; });
+    check("exclusão chega ao outro celular e não volta", bm === 0 && srv.data.measurements.length === 0, String(bm));
+
+    // Conflito: o outro celular grava entre a leitura e a gravação → lê de novo e tenta outra vez
+    srv.forceConflict = 1;
+    const conf = await B.evaluate(async () => { appData.weightLog.push({ id: "wl_s2", date: "2026-11-23", weight: 99.2, source: "manual", updatedAt: Date.now() }); cloudQuiet = true; saveData(); cloudQuiet = false; return cloudSync("auto"); });
+    check("conflito de gravação: tenta de novo e completa", conf && srv.data.weightLog.length === 2, JSON.stringify({ conf, n: srv.data.weightLog.length }));
+
+    // Alteração agenda envio automático
+    const sched = await A.evaluate(() => { appData.goals.water = 4; markModified("goals"); saveData(); const s = !!cloudTimer; clearTimeout(cloudTimer); cloudTimer = null; return s; });
+    check("salvar uma alteração agenda a sincronização", sched);
+
+    // Senha errada: avisa e não altera os dados
+    const bad = await A.evaluate(async () => {
+      const c = cloudConfig(); localStorage.setItem("musgo_fit_cloud_sync", JSON.stringify({ ...c, token: "outra-senha-qualquer" }));
+      const before = JSON.stringify(appData); const ok = await cloudSync("manual");
+      const r = { ok, same: JSON.stringify(appData) === before, err: cloudConfig().lastError, panel: document.getElementById("cloud-panel").textContent.includes("senha não confere") };
+      localStorage.setItem("musgo_fit_cloud_sync", JSON.stringify(c)); renderCloudPanel();
+      return r;
+    });
+    check("senha errada: avisa no card e não mexe nos dados", !bad.ok && bad.same && bad.err === "token" && bad.panel, JSON.stringify(bad));
+
+    // Com treino aberto não sincroniza
+    const sess = await A.evaluate(async () => { activeSession = { exercises: [] }; const r = await cloudSync("auto"); activeSession = null; return r; });
+    check("com treino aberto não sincroniza", sess === false);
+
+    // Carregar exemplo é bloqueado com a planilha conectada
+    const demo = await A.evaluate(() => { confirmRestoreDemo(); return document.getElementById("sheet-confirm").classList.contains("hidden") && appData.workoutHistory.length === 1; });
+    check("carregar exemplo bloqueado com a planilha conectada", demo);
+
+    // Formulário: endereço inválido não salva; desconectar limpa
+    const form = await A.evaluate(() => {
+      localStorage.removeItem("musgo_fit_cloud_sync"); renderCloudPanel();
+      document.getElementById("cloud-url").value = "https://exemplo.com/x"; document.getElementById("cloud-token").value = "senha-de-teste-123";
+      cloudConnect();
+      return !cloudConfig() && !!document.getElementById("cloud-url");
+    });
+    check("endereço que não é do Apps Script é recusado", form);
+    const conn = await A.evaluate(async (u) => {
+      document.getElementById("cloud-url").value = u; document.getElementById("cloud-token").value = "senha-de-teste-123";
+      await cloudConnect();
+      return { on: !!cloudConfig(), open: !!document.querySelector("#cloud-panel a[href^='https://docs.google.com/']") };
+    }, URL_S);
+    check("conectar pelo formulário sincroniza e mostra 'Abrir planilha'", conn.on && conn.open, JSON.stringify(conn));
+    await A.evaluate(() => switchTab("analises"));
+    await A.close(); await B.close();
+  }
+
+  console.log("Script da planilha (Codigo.gs)");
+  {
+    // Roda o Apps Script no Node com uma planilha falsa
+    const vm = require("vm");
+    const sheets = {}, props = {};
+    const mkSheet = name => {
+      const sh = { name, cells: [], hidden: false };
+      const rng = (r, c, nr, nc) => ({
+        setNumberFormat() { return this; }, setFontWeight() { return this; },
+        setValues(v) { v.forEach((row, i) => row.forEach((x, j) => { (sh.cells[r - 1 + i] ||= [])[c - 1 + j] = x; })); return this; },
+        getValues() { return Array.from({ length: nr }, (_, i) => Array.from({ length: nc || 1 }, (_, j) => (sh.cells[r - 1 + i] || [])[c - 1 + j] ?? "")); }
+      });
+      Object.assign(sh, {
+        getRange: (a, b, c, d) => typeof a === "string" ? rng(1, 1, 0, 1) : rng(a, b, c, d),
+        getLastRow: () => sh.cells.length, clearContents() { sh.cells = []; }, hideSheet() { sh.hidden = true; }, setFrozenRows() {}
+      });
+      return sh;
+    };
+    const ctx = {
+      SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = mkSheet(n)), getUrl: () => "https://docs.google.com/spreadsheets/d/x/edit" }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
+      LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+      ContentService: { MimeType: { JSON: "json" }, createTextOutput: s => ({ s, setMimeType() { return this; } }) }
+    };
+    vm.createContext(ctx);
+    const code = fs.readFileSync(path.join(__dirname, "..", "planilha", "Codigo.gs"), "utf8");
+    vm.runInContext(code.replace('const TOKEN = "TROQUE-ESTA-SENHA";', 'const TOKEN = "senha-de-teste-123";'), ctx);
+    const call = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).s);
+    const T = "senha-de-teste-123";
+    // Dados grandes (mais de um pedaço de 40 mil caracteres), com textos que pareceriam fórmula ou número
+    const big = { workoutHistory: [], weightLog: [], habitsByDate: { "2026-11-20": { water: 3, protein: 150, calories: 2200, sleep: 7 } }, measurements: [{ id: "m1", date: "2026-11-20", weight: 100, waist: 90 }], cardio: [] };
+    for (let i = 0; i < 400; i++) big.workoutHistory.push({ id: "h" + i, date: "2026-10-" + String(1 + i % 28).padStart(2, "0"), workoutName: i % 2 ? "=SOMA(1)" : "Treino A", exercises: [{ name: "+Supino", muscle: "Peito", sets: [{ type: "N", weight: 80, reps: 8, rir: 2 }, { type: "N", weight: 80, reps: 7, rir: 1 }] }] });
+    big.weightLog.push({ id: "w1", date: "2026-11-20", weight: 99.5, source: "manual" });
+    const g0 = call({ token: T, action: "get" });
+    const p1 = call({ token: T, action: "put", baseRev: 0, data: big });
+    const g1 = call({ token: T, action: "get" });
+    const p2 = call({ token: T, action: "put", baseRev: 0, data: big });
+    const wrong = call({ token: "errada", action: "get" });
+    check("script: planilha vazia devolve sem dados", g0.ok && g0.rev === 0 && g0.data === null, JSON.stringify(g0));
+    check("script: grava e lê de volta igual (em vários pedaços)", p1.ok && p1.rev === 1 && JSON.stringify(g1.data) === JSON.stringify(big) && sheets._dados.cells.length > 1 && sheets._dados.hidden, JSON.stringify({ p1, rows: sheets._dados.cells.length }));
+    check("script: recusa gravação sobre versão antiga e senha errada", !p2.ok && p2.error === "conflito" && !wrong.ok && wrong.error === "token");
+    check("script: abas de consulta preenchidas", p1.mirror === "ok" && sheets["Treinos"].cells.length === 401 && sheets["Séries"].cells.length === 801 && sheets["Pesagens"].cells[1][1] === 99.5 && sheets["Hábitos"].cells[1][2] === 150 && sheets["Avaliações"].cells[1][4] === 90, p1.mirror);
+    check("script: texto que parece fórmula fica como texto", sheets["Séries"].cells.slice(1).every(r => r[2] === "'+Supino") && sheets["Treinos"].cells.some(r => r[1] === "'=SOMA(1)"));
+    const ctx2 = { ...ctx }; vm.createContext(ctx2); vm.runInContext(code, ctx2);
+    const padrao = JSON.parse(ctx2.doPost({ postData: { contents: JSON.stringify({ token: "TROQUE-ESTA-SENHA", action: "get" }) } }).s);
+    check("script: com a senha padrão não funciona", !padrao.ok && padrao.error === "senha-padrao");
+  }
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();
