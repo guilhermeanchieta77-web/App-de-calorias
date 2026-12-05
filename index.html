@@ -1527,7 +1527,7 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>17</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>18</strong></p>
           <p id="android-rest-setup" class="info-note hidden" style="margin:6px 0 0;">Alarme do descanso com a tela apagada: <button class="btn btn-outline btn-xs" onclick="window.XietazAndroid && XietazAndroid.openRestSetup()">Configurar permissões</button></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
@@ -5401,8 +5401,11 @@
       LM_GROUPS.forEach(g => { fat[g] = 0; });
       const since = nowMs - 10 * 86400000;
       const decay = (g, t) => Math.pow(0.5, Math.max(0, nowMs - t) / 3600000 / (RECOVERY_HALF_LIFE_H[g] || 21));
+      const nowISO = dateToISO(new Date(nowMs));
       appData.workoutHistory.forEach(h => {
-        const t = sessionTimeMs(h);
+        let t = sessionTimeMs(h);
+        // Treino de hoje sem horário (padrão 18h) ainda no futuro: conta como feito agora
+        if (t > nowMs && h.date === nowISO) t = nowMs;
         if (t < since || t > nowMs) return;
         (h.exercises || []).forEach(e => {
           const f = rirFactor(exerciseAvgRir(e));
