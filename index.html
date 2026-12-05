@@ -1527,7 +1527,8 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>18</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>19</strong></p>
+          <p id="auto-backup-status" class="info-note hidden" style="margin:6px 0 0;"></p>
           <p id="android-rest-setup" class="info-note hidden" style="margin:6px 0 0;">Alarme do descanso com a tela apagada: <button class="btn btn-outline btn-xs" onclick="window.XietazAndroid && XietazAndroid.openRestSetup()">Configurar permissões</button></p>
         </div>
         <div class="info-note"><strong>Dois celulares:</strong> toque em <strong>Compartilhar</strong> no celular 1 (WhatsApp, Drive…) e use <strong>Mesclar JSON</strong> no celular 2; depois exporte no 2 e mescle no 1. Mesclar junta tudo e respeita o que você apagou. <strong>Restaurar JSON</strong> substitui todos os dados deste aparelho pelo arquivo.</div>
@@ -4195,8 +4196,10 @@
             ${newPRs.map(pr => `<div style="font-size:12.5px; font-weight:700;">• ${esc(pr)}</div>`).join("")}
           </div>
         ` : `<div style="font-size:13px; color:var(--muted);">Consistência registrada no histórico!</div>`}
+        ${backupNudgeHTML()}
       `;
       openSheet("sheet-celebration");
+      runAutoBackup("treino");
     }
 
     /* Cronômetro de Descanso (baseado em horário de término: não atrasa com a tela bloqueada) */
@@ -6146,6 +6149,68 @@
       showToast(`${old} → ${s.name} em ${plural(n, "ficha", "fichas")}.`);
     }
 
+    /* ---------- Backup automático ---------- */
+    // APK: grava sozinho em Downloads/Xietaz Fit ao finalizar um treino (no máximo 1 por dia)
+    // e ao abrir o app se o último tiver 3+ dias. Sem fotos, para o arquivo ficar pequeno.
+    // A data do último fica só neste aparelho (não entra no appData nem na mesclagem).
+    const AUTO_BACKUP_KEY = "musgo_fit_auto_backup";
+    function autoBackupAvailable() {
+      const B = window.XietazAndroid;
+      return !!(B && typeof B.autoBackup === "function");
+    }
+    function lastAutoBackup() {
+      try { const v = JSON.parse(window.localStorage.getItem(AUTO_BACKUP_KEY) || "null"); return v && v.at ? v : null; } catch { return null; }
+    }
+    function runAutoBackup(reason = "treino") {
+      if (!autoBackupAvailable()) return false;
+      const hasData = appData.workoutHistory.length || appData.measurements.length || (appData.weightLog || []).length;
+      if (!hasData) return false;
+      // Ao finalizar treino: sempre (um arquivo por dia; dois treinos no mesmo dia regravam o de hoje).
+      // Ao abrir o app: só se o último tiver 3 dias ou mais.
+      const last = lastAutoBackup();
+      if (reason === "abertura" && last && Date.now() - last.at < 3 * 86400000) return false;
+      const at = Date.now();
+      const prevBackupAt = appData.lastBackupAt;
+      appData.lastBackupAt = new Date(at).toISOString();
+      const payload = { ...appData, exportedAt: appData.lastBackupAt, autoBackup: true };
+      let res = "erro";
+      try { res = window.XietazAndroid.autoBackup(`xietaz-fit-auto-${todayISO()}.json`, JSON.stringify(payload)); } catch {}
+      if (res !== "ok") {
+        appData.lastBackupAt = prevBackupAt;
+        renderAutoBackupStatus(res);
+        return false;
+      }
+      saveData();
+      try { window.localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify({ at, date: todayISO() })); } catch {}
+      renderAutoBackupStatus();
+      renderBackupAlert();
+      if (reason === "treino") showToast("Backup salvo em Downloads/Xietaz Fit.");
+      return true;
+    }
+    function renderAutoBackupStatus(err) {
+      const el = document.getElementById("auto-backup-status");
+      if (!el || !autoBackupAvailable()) return;
+      const last = lastAutoBackup();
+      const when = last ? new Date(last.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "ainda não feito";
+      el.innerHTML = `<strong>Backup automático:</strong> ao finalizar cada treino, salvo em Downloads/Xietaz Fit (últimos 7, sem fotos). Último: ${esc(when)}.`
+        + (err ? ` <span style="color:var(--danger);">Falhou agora${err === "android-antigo" ? " (Android 9 ou anterior não permite)" : ""}; use Compartilhar.</span>` : "");
+      el.classList.remove("hidden");
+    }
+    // Fora do APK (iPhone, navegador) não dá para gravar sozinho: lembrete de um toque
+    function backupNudgeHTML() {
+      if (autoBackupAvailable()) return "";
+      const last = appData.lastBackupAt ? new Date(appData.lastBackupAt) : null;
+      const days = last ? Math.floor((Date.now() - last.getTime()) / 86400000) : null;
+      if (days !== null && days < 7) return "";
+      return `<div class="overload-box" id="celebration-backup">
+          <div class="row-between wrap" style="gap:6px;">
+            <strong style="font-size:13px;">💾 ${days === null ? "Nenhum backup ainda" : `Último backup há ${days} dias`}</strong>
+            <button class="btn btn-primary btn-xs" onclick="shareBackup().then(() => document.getElementById('celebration-backup')?.remove())">Fazer backup</button>
+          </div>
+          <div class="info-note">Abre o compartilhar: escolha "Salvar em Arquivos" (iCloud Drive) ou mande para o outro celular.</div>
+        </div>`;
+    }
+
     /* ---------- Lembrete de mesclagem e compartilhamento ---------- */
     async function shareBackup() {
       const includePhotos = document.getElementById("backup-include-photos")?.checked;
@@ -7479,6 +7544,8 @@
       migratePlan();
       restoreActiveSession();
       switchTab(activeSession ? "treinos" : "hoje");
+      renderAutoBackupStatus();
+      if (!activeSession) runAutoBackup("abertura");
       await loadAllPhotos();
       if (currentTab === "fotos") renderPhotosGallery();
     });

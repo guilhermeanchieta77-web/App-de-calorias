@@ -15,6 +15,7 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -412,6 +413,9 @@ public class MainActivity extends Activity {
         return f;
     }
 
+    private static final String AUTO_BACKUP_DIR = "Download/Xietaz Fit/";
+    private static final int AUTO_BACKUP_KEEP = 7;
+
     private static String safeName(String name) {
         String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
         return n.isEmpty() ? "arquivo" : n;
@@ -527,6 +531,47 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setDark(boolean dark) {
             runOnUiThread(() -> applyBarColors(dark));
+        }
+
+        // Backup automático: grava o JSON em Downloads/Xietaz Fit, sem perguntar.
+        // Mesmo nome no mesmo dia: sobrescreve. Mantém os 7 mais recentes feitos por este app.
+        // Retorna "ok" ou o motivo da falha.
+        @JavascriptInterface
+        public String autoBackup(String name, String json) {
+            if (Build.VERSION.SDK_INT < 29) return "android-antigo";
+            try {
+                String file = safeName(name);
+                byte[] bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                Uri col = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                String[] proj = { MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME };
+                String sel = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
+                String[] args = { AUTO_BACKUP_DIR, "xietaz-fit-auto-%" };
+                Uri target = null;
+                try (Cursor c = getContentResolver().query(col, proj, sel, args, null)) {
+                    while (c != null && c.moveToNext()) {
+                        if (file.equals(c.getString(1))) { target = android.content.ContentUris.withAppendedId(col, c.getLong(0)); break; }
+                    }
+                }
+                if (target == null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, file);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, AUTO_BACKUP_DIR);
+                    target = getContentResolver().insert(col, v);
+                    if (target == null) return "sem-acesso";
+                }
+                try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) { out.write(bytes); }
+                // Apaga os mais antigos (só os que este app criou: são os únicos que ele enxerga)
+                try (Cursor c = getContentResolver().query(col, proj, sel, args, MediaStore.MediaColumns.DISPLAY_NAME + " DESC")) {
+                    int i = 0;
+                    while (c != null && c.moveToNext()) {
+                        if (++i > AUTO_BACKUP_KEEP) getContentResolver().delete(android.content.ContentUris.withAppendedId(col, c.getLong(0)), null, null);
+                    }
+                }
+                return "ok";
+            } catch (Exception e) {
+                return "erro";
+            }
         }
 
         // Tela acesa durante o treino (o WebView não tem a Wake Lock API).

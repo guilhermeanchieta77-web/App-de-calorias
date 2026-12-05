@@ -278,6 +278,50 @@ function check(name, ok, extra = "") {
   check("painel mostra o ajuste e o botão aplica", adj.painel && adj.aplicou, JSON.stringify(adj));
   check("deload não ajusta série a série", adj.deload, JSON.stringify(adj));
 
+  console.log("Backup automático");
+  const ab = await p.evaluate(() => {
+    const files = [];
+    let fail = false;
+    window.XietazAndroid = { autoBackup: (name, json) => { if (fail) return "erro"; files.push({ name, data: JSON.parse(json) }); return "ok"; } };
+    localStorage.removeItem("musgo_fit_auto_backup");
+    appData = normalizeData(getDemoData()); appData.lastBackupAt = null; saveData();
+    const r = {};
+    r.abertura1 = runAutoBackup("abertura");                 // nunca feito: salva
+    r.abertura2 = runAutoBackup("abertura");                 // feito agora: não repete
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    panelMark();
+    finishWorkoutSession();
+    closeSheet("sheet-celebration");
+    r.arquivos = files.length;
+    r.nome = files[files.length - 1].name;
+    r.temTreino = files[files.length - 1].data.workoutHistory.length === appData.workoutHistory.length;
+    r.semFotos = !("progressPhotos" in files[files.length - 1].data);
+    r.marcouData = !!appData.lastBackupAt;
+    r.semLembrete = !document.getElementById("celebration-body").innerHTML.includes("celebration-backup");
+    r.status = document.getElementById("auto-backup-status").textContent.includes("Backup automático");
+    // falha no Android: não finge que fez backup
+    fail = true; const antes = appData.lastBackupAt;
+    localStorage.removeItem("musgo_fit_auto_backup");
+    r.falhaOk = runAutoBackup("abertura") === false && appData.lastBackupAt === antes;
+    delete window.XietazAndroid;
+    // sem o APK (iPhone): lembrete de um toque na tela de treino finalizado
+    appData.lastBackupAt = new Date(Date.now() - 10 * 86400000).toISOString();
+    startWorkoutSession(appData.workouts[0].id, true);
+    panelMark();
+    finishWorkoutSession();
+    r.lembreteIphone = !!document.getElementById("celebration-backup");
+    r.semAutoIphone = runAutoBackup("treino") === false;
+    closeSheet("sheet-celebration"); switchTab("hoje");
+    return r;
+  });
+  check("APK: backup ao abrir se nunca foi feito, sem repetir logo em seguida", ab.abertura1 && !ab.abertura2, JSON.stringify(ab));
+  check("APK: finalizar treino grava o backup do dia com o treino novo", ab.arquivos === 2 && /^xietaz-fit-auto-\d{4}-\d\d-\d\d\.json$/.test(ab.nome) && ab.temTreino, JSON.stringify(ab));
+  check("APK: backup automático sem fotos e marca a data do backup", ab.semFotos && ab.marcouData, JSON.stringify(ab));
+  check("APK: sem lembrete manual e com status no card de backup", ab.semLembrete && ab.status, JSON.stringify(ab));
+  check("APK: falha ao gravar não conta como backup", ab.falhaOk, JSON.stringify(ab));
+  check("iPhone: lembrete de backup ao finalizar treino após 7 dias", ab.lembreteIphone && ab.semAutoIphone, JSON.stringify(ab));
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();

@@ -42,6 +42,12 @@ APK autossuficiente: o `index.html` e os ícones vão dentro do APK (assets/www)
 - Com um treino aberto, `syncWakeLock` (chamada em `persistActiveSession`) mantém a tela ligada: no APK via `XietazAndroid.keepScreenOn(bool)` (o WebView não tem a Wake Lock API); no navegador/iPhone via `navigator.wakeLock`, pedida de novo ao voltar ao app.
 - O APK antigo não tem `keepScreenOn`: nele o app tenta a Wake Lock API, que o WebView não oferece. Funciona só depois de instalar o APK novo.
 
+### Backup automático
+
+- APK: `runAutoBackup` chama `XietazAndroid.autoBackup(nome, json)`, que grava em Downloads/Xietaz Fit (`xietaz-fit-auto-AAAA-MM-DD.json`, sem fotos), regrava o arquivo do dia e mantém os 7 mais recentes. Roda ao finalizar cada treino e ao abrir o app se o último tiver 3+ dias. Android 9 ou anterior não suporta.
+- A data do último backup automático fica na chave `musgo_fit_auto_backup` (só deste aparelho, fora do `appData`); também atualiza `appData.lastBackupAt`.
+- Fora do APK (iPhone, navegador) não dá para gravar sem toque: a tela de treino concluído mostra "Fazer backup" se o último backup tiver 7+ dias (`backupNudgeHTML`).
+
 ### Alarme do descanso (`RestAlarm.java`, `RestReceiver.java`)
 
 - O app chama `XietazAndroid.scheduleRest(fimMs, texto, som)` / `cancelRest()` (em `syncNativeRest`) e lê `restState()` a cada tique (`pullNativeRest`).
