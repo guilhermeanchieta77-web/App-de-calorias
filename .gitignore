@@ -1,2 +1,5 @@
 node_modules/
 prints/
+
+# APKs gerados (o arquivo de saída fica em android/app/build)
+*.apk
