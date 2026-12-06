@@ -198,6 +198,56 @@ function check(name, ok, extra = "") {
   check("tocar na série feita permite desmarcar", pnl.desmarcou, JSON.stringify(pnl));
   check("tudo feito: painel mostra Finalizar; fora do treino as abas voltam", pnl.fim && pnl.voltaAbas, JSON.stringify(pnl));
 
+  console.log("Tela do treino (tela cheia, descanso e lista)");
+  const fx = await p.evaluate(() => {
+    appData = normalizeData(getDemoData()); saveData();
+    switchTab("treinos");
+    startWorkoutSession(appData.workouts[0].id, true);
+    const r = {};
+    const vis = id => !document.getElementById(id).classList.contains("hidden");
+    r.telaCheia = vis("active-workout-view") && getComputedStyle(document.querySelector(".app-main")).display === "none";
+    r.umExercicio = document.querySelectorAll("#active-exercises .fx-name").length === 1 && document.querySelector("#active-exercises .fx-name").textContent === activeSession.exercises[0].name;
+    panelMark();                                      // conclui a série 1
+    r.naoAbreSozinho = !vis("fx-rest") && !!document.querySelector("#set-panel .fx-strip");
+    r.botao = document.querySelector("#set-panel .sp-mark").textContent.includes("Concluir série 2");
+    document.querySelector("#set-panel .fx-strip").click();   // toca na faixa
+    r.abriu = vis("fx-rest") && /\d:\d\d/.test(document.querySelector("#fx-rest [data-rest-time]").textContent);
+    r.proxima = document.getElementById("fx-rest-body").textContent.includes("Série 2 de");
+    const antes = restRemaining; adjustRestTimer(30);
+    r.mais30 = restRemaining === antes + 30 && restTotal >= restRemaining;
+    correctSet(0, 0);                                 // "Corrigir" a série feita
+    r.corrigir = !vis("fx-rest") && JSON.stringify(getCursor()) === '{"ei":0,"si":0}' && document.querySelector("#set-panel").textContent.includes("Desmarcar");
+    panelStep("reps", 1);
+    r.editouFeita = activeSession.exercises[0].sets[0].done && activeSession.exercises[0].sets[0].reps === activeSession.exercises[0].sets[1].reps + 1;
+    resumeOpenSet();
+    r.voltou = JSON.stringify(getCursor()) === '{"ei":0,"si":1}';
+    // sessão salva guarda a duração cheia do descanso
+    r.salvaTotal = JSON.parse(localStorage.getItem("musgo_fit_active_session")).rest.total === restTotal;
+    openRestLayer(); stopRestTimer();
+    r.pularFecha = !vis("fx-rest") && !document.querySelector("#set-panel .fx-strip");
+    // lista do treino
+    openListLayer();
+    r.lista = vis("fx-list") && document.querySelectorAll("#fx-list-body .fx-ex").length === activeSession.exercises.length;
+    pickExercise(1);
+    r.escolheu = !vis("fx-list") && getCursor().ei === 1;
+    // fora da tela do treino: faixa flutuante leva de volta ao descanso
+    startRestTimer(60);
+    switchTab("hoje");
+    r.sai = !vis("active-workout-view") && vis("rest-float") && getComputedStyle(document.getElementById("rest-float")).display !== "none";
+    openRestFromAnywhere();
+    r.volta = currentTab === "treinos" && vis("active-workout-view") && vis("fx-rest");
+    stopRestTimer(); activeSession = null; persistActiveSession(); switchTab("hoje");
+    r.fechouTudo = !vis("active-workout-view") && !vis("fx-rest") && !vis("fx-list");
+    return r;
+  });
+  check("treino abre em tela cheia, um exercício por vez", fx.telaCheia && fx.umExercicio, JSON.stringify(fx));
+  check("concluir série inicia o descanso sem abrir o timer; botão vai para a série 2", fx.naoAbreSozinho && fx.botao, JSON.stringify(fx));
+  check("tocar na faixa abre o timer grande com a próxima série", fx.abriu && fx.proxima && fx.mais30, JSON.stringify(fx));
+  check("Corrigir abre a série feita para editar e volta para a próxima", fx.corrigir && fx.editouFeita && fx.voltou, JSON.stringify(fx));
+  check("pular descanso fecha o timer; sessão salva a duração do descanso", fx.pularFecha && fx.salvaTotal, JSON.stringify(fx));
+  check("lista mostra todos os exercícios e troca o atual", fx.lista && fx.escolheu, JSON.stringify(fx));
+  check("fora do treino a faixa flutuante volta ao descanso", fx.sai && fx.volta && fx.fechouTudo, JSON.stringify(fx));
+
   console.log("Alarme do descanso no APK (ponte simulada)");
   const nat = await p.evaluate(() => {
     const st = { endAt: 0, fired: false, seq: 0 }, calls = [];
@@ -263,7 +313,7 @@ function check(name, ok, extra = "") {
     set(60, 8, null); r.semRir = intraSetSuggestion(ex, 1);    // sem RIR e na faixa: nada a sugerir
     set(60, 12, 5);
     activeSession.cursor = { ei, si: 1 }; renderActiveWorkout();
-    r.painel = document.getElementById("set-panel").textContent.includes("Ajuste pela série anterior");
+    r.painel = document.getElementById("active-workout-view").textContent.includes("Ajuste pela série anterior");
     applyIntraSuggestion();
     r.aplicou = ex.sets[1].weight === r.facil.weight;
     activeSession.mode = "deload"; r.deload = intraSetSuggestion(ex, 1) === null;

@@ -43,6 +43,13 @@ APK autossuficiente: o `index.html` e os ícones vão dentro do APK (assets/www)
 - Com um treino aberto, `syncWakeLock` (chamada em `persistActiveSession`) mantém a tela ligada: no APK via `XietazAndroid.keepScreenOn(bool)` (o WebView não tem a Wake Lock API); no navegador/iPhone via `navigator.wakeLock`, pedida de novo ao voltar ao app.
 - O APK antigo não tem `keepScreenOn`: nele o app tenta a Wake Lock API, que o WebView não oferece. Funciona só depois de instalar o APK novo.
 
+### Tela do treino (`renderActiveWorkout`)
+
+- Com treino aberto na aba Treinos, `#active-workout-view` cobre a tela inteira (cabeçalho, abas e `.app-main` somem via `body.in-session`). Mostra um exercício por vez; a base (`#set-panel`, `renderSetPanel`) tem a faixa do descanso, o próximo exercício, "Lista" e o botão "Concluir série".
+- Concluir uma série inicia o descanso, mas o timer grande (`#fx-rest`, `renderRestLayer`) só abre quando o dono toca na faixa. Ao acabar ou pular o descanso, ele fecha sozinho. "Corrigir" abre a última série feita para editar (`correctSet`); "Ir para a próxima" volta (`resumeOpenSet`).
+- `#fx-rest` e `#fx-list` (lista do treino, finalizar, cancelar, lombar travada) usam a classe `sheet-backdrop`, para o botão voltar do Android fechá-las como as outras folhas (a ponte do APK só conhece `.sheet-backdrop`).
+- Fora da tela do treino, a faixa flutuante `#rest-float` continua; tocar no tempo volta ao descanso (`openRestFromAnywhere`).
+
 ### Backup automático
 
 - APK: `runAutoBackup` chama `XietazAndroid.autoBackup(nome, json)`, que grava em Downloads/Xietaz Fit (`xietaz-fit-auto-AAAA-MM-DD.json`, sem fotos), regrava o arquivo do dia e mantém os 7 mais recentes. Roda ao finalizar cada treino e ao abrir o app se o último tiver 3+ dias. Android 9 ou anterior não suporta.

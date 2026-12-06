@@ -628,74 +628,121 @@
 
 
     /* =========================================================================
-       TREINO ATIVO: lista compacta + painel fixo da série (opção C)
+       TELA DO TREINO: tela cheia, fora das abas
+       Série (um exercício por vez) • Descanso (abre ao tocar na faixa) • Lista do treino
        ========================================================================= */
-    body.in-session .tab-bar { display: none; }
-    body.in-session .app-main { padding-bottom: calc(var(--panel-h, 300px) + 24px); }
-    body.in-session.resting .app-main { padding-bottom: calc(var(--panel-h, 300px) + 96px); }
-    body.in-session .rest-float { bottom: calc(var(--panel-h, 300px) + 8px); }
-    body.in-session .toast { bottom: calc(var(--panel-h, 300px) + 16px); }
-    body.in-session.resting .toast { bottom: calc(var(--panel-h, 300px) + 90px); }
+    body.in-session .tab-bar, body.in-session .app-main, body.in-session .app-header, body.in-session .rest-float { display: none; }
+    body.in-session .toast { bottom: calc(200px + var(--safe-bottom)); }
+    .focus {
+      position: fixed; inset: 0; z-index: 45; max-width: 640px; margin: 0 auto;
+      background: var(--bg); display: flex; flex-direction: column;
+    }
+    .fx-top { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 16px 8px; }
+    .fx-icon {
+      width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px;
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 21px; font-weight: 800; display: grid; place-items: center; cursor: pointer;
+    }
+    .fx-title { flex: 1; min-width: 0; line-height: 1.2; }
+    .fx-title b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-title span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-clock { font-size: 21px; font-weight: 900; }
+    .fx-seg { display: flex; gap: 5px; padding: 2px 16px 10px; }
+    .fx-seg i { flex: 1; height: 6px; border-radius: 4px; background: var(--surface-alt); overflow: hidden; display: block; }
+    .fx-seg i.c { box-shadow: 0 0 0 2px var(--primary-sage); }
+    .fx-seg b { display: block; height: 100%; background: var(--primary); }
+    .fx-body {
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .fx-name { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; font-weight: 900; margin: 0; }
+    .fx-sub { font-size: 14px; color: var(--muted); margin-top: -6px; }
+    .fx-cue { margin: 0; font-size: 13px; color: var(--text-soft); line-height: 1.4; }
+    .fx-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+    .fx-dot {
+      flex: 1 0 54px; min-width: 0; min-height: 58px; padding: 4px 2px; border-radius: 15px;
+      border: 2px solid var(--border); background: var(--surface); color: var(--muted);
+      font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .fx-dot b { font-size: 17px; font-weight: 900; line-height: 1; }
+    .fx-dot small { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .fx-dot sup { font-size: 8.5px; font-weight: 900; margin-right: 2px; }
+    .fx-dot.d { background: var(--primary); border-color: var(--primary); color: #fff; }
+    [data-theme="dark"] .fx-dot.d { color: #0D120F; }
+    .fx-dot.c { border-color: var(--primary); color: var(--text); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .fx-sethead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .fx-sethead b { font-size: 16px; }
+    .fx-hint {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--text-soft); line-height: 1.35;
+    }
+    .fx-hint b { color: var(--text); }
+    .fx-sugrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fx-sugrow .btn { margin-left: auto; }
+    .fx-why { font-size: 12px; color: var(--muted); }
+    .fx-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+    .fx-done { text-align: center; padding: 30px 6px 0; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .fx-done-ico { font-size: 44px; }
+    .fx-dock { padding: 10px 16px calc(14px + var(--safe-bottom)); border-top: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+    .fx-next { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
+    .fx-next span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-next b { color: var(--text-soft); }
+    .fx-link { border: none; background: none; color: var(--primary); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; padding: 6px 2px; flex-shrink: 0; }
+    .fx-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+    .fx-strip {
+      display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+      width: 100%; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--primary);
+      background: var(--primary-soft); color: var(--text); font: inherit; cursor: pointer; text-align: left;
+    }
+    .fx-strip-l { font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .fx-strip strong { font-size: 22px; font-weight: 900; }
+    .fx-strip-bar { height: 6px; border-radius: 4px; background: var(--surface-alt); overflow: hidden; }
+    .fx-strip-bar i { display: block; height: 100%; background: var(--primary); }
+    .fx-strip-go { font-size: 14px; font-weight: 800; color: var(--primary); }
+    /* Descanso e lista: folhas em tela cheia (o voltar do Android fecha, como as outras folhas) */
+    .sheet-backdrop.focus-layer {
+      z-index: 55; background: var(--bg); backdrop-filter: none;
+      flex-direction: column; align-items: stretch; justify-content: flex-start;
+    }
+    .fx-layer-in { width: 100%; max-width: 640px; margin: 0 auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .fx-ring { position: relative; width: min(270px, 68vw); aspect-ratio: 1; margin: 6px auto 0; flex-shrink: 0; }
+    .fx-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+    .fx-ring .trk { stroke: var(--surface-alt); }
+    .fx-ring .bar { stroke: var(--primary); transition: stroke-dashoffset .25s linear; }
+    .fx-ring-t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .fx-ring-t small { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .fx-ring-t strong { font-size: clamp(54px, 17vw, 72px); line-height: 1; font-weight: 900; letter-spacing: -.03em; margin: 4px 0; }
+    .fx-ring-t span { font-size: 14px; color: var(--muted); }
+    .fx-rbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .fx-rbtns button { height: 54px; border-radius: 16px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .fx-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px; padding: 12px 14px; }
+    .fx-card small { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .fx-card .big { font-size: 18px; font-weight: 800; line-height: 1.25; margin-top: 2px; }
+    .fx-card .row2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; font-size: 14.5px; color: var(--text-soft); }
+    .fx-card .row2 b { color: var(--text); }
+    .fx-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .fx-stats div { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 8px 10px; }
+    .fx-stats small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+    .fx-stats b { font-size: 18px; font-weight: 900; white-space: nowrap; }
+    .fx-ex {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 10px 12px;
+      font: inherit; color: var(--text); cursor: pointer;
+    }
+    .fx-ex.cur { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .fx-ex .st { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-weight: 900; background: var(--surface-alt); color: var(--muted); flex-shrink: 0; }
+    .fx-ex.done .st { background: var(--primary); color: #fff; }
+    [data-theme="dark"] .fx-ex.done .st { color: #0D120F; }
+    .fx-ex.cur .st { background: var(--primary-soft); color: var(--primary); }
+    .fx-ex .t { flex: 1; min-width: 0; }
+    .fx-ex .t b { display: block; font-size: 15px; line-height: 1.25; }
+    .fx-ex .t span { font-size: 12.5px; color: var(--muted); }
+    .fx-mini { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+    .fx-mini i { width: 18px; height: 5px; border-radius: 3px; background: var(--surface-alt); }
+    .fx-mini i.d { background: var(--primary); }
+    .fx-ex .n { font-weight: 900; font-size: 14px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+    .fx-ex.done .n { color: var(--success); }
 
-    /* Fixa logo abaixo do cabeçalho (sticky não funciona aqui: o body tem overflow-x: hidden) */
-    #active-workout-view { padding-top: 54px; }
-    .sess-top {
-      position: fixed;
-      top: calc(var(--header-height) + var(--safe-top));
-      left: 0;
-      right: 0;
-      z-index: 39;
-      max-width: 960px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 16px 13px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-    .sess-icon {
-      width: 40px; height: 40px; flex-shrink: 0;
-      border-radius: 11px; border: 1px solid var(--border-strong);
-      background: var(--surface); color: var(--text);
-      font-size: 20px; font-weight: 800; display: grid; place-items: center; cursor: pointer;
-    }
-    .sess-title { flex: 1; min-width: 0; line-height: 1.2; }
-    .sess-title b { display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sess-title span { font-size: 12px; color: var(--muted); }
-    .sess-clock { font-size: 19px; font-weight: 900; }
-    .sess-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--surface-alt); }
-    .sess-prog i { display: block; height: 100%; width: 0; background: var(--primary-sage); transition: width .25s ease; }
-
-    .sx { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px; }
-    .sx.cur { border: 2px solid var(--primary); padding: 10px 11px; }
-    .sx.dim:not(.cur) { opacity: .62; }
-    .sx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; cursor: pointer; }
-    .sx-head h4 { margin: 0; font-size: 15.5px; font-weight: 800; }
-    .sx-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .sx-count { flex-shrink: 0; font-size: 12px; font-weight: 900; padding: 4px 9px; border-radius: 999px; background: var(--surface-alt); color: var(--text-soft); }
-    .sx-sets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .sx-set {
-      min-height: 36px; padding: 0 9px; border-radius: 9px;
-      border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted);
-      font: inherit; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer;
-    }
-    .sx-set.d { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
-    .sx-set.c { border: 2px solid var(--primary); color: var(--text); }
-    .sx-set sup { font-size: 9.5px; font-weight: 900; margin-right: 3px; color: var(--amber); }
-    .sx-extra { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .sx-tools { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .set-panel {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 46;
-      max-width: 560px; margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border); border-bottom: none;
-      border-radius: 22px 22px 0 0;
-      box-shadow: 0 -8px 28px rgba(22, 34, 27, 0.12);
-      padding: 12px 14px calc(14px + var(--safe-bottom));
-    }
-    [data-theme="dark"] .set-panel { box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6); }
     .sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .sp-head b { font-size: 16px; white-space: nowrap; }
     .sp-ttl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -711,26 +758,26 @@
     .sp-adj-txt b { font-size: 14px; color: var(--success); }
     .sp-adj-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11px; }
     .sp-adj-ok { font-size: 12px; font-weight: 700; color: var(--success); white-space: nowrap; }
-    .sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .sp-box { border: 1px solid var(--border-strong); border-radius: 14px; padding: 6px; }
+    .sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .sp-box { border: 1.5px solid var(--border); background: var(--surface); border-radius: 20px; padding: 10px 8px 8px; }
     .sp-box label { display: block; text-align: center; font-size: 10.5px; font-weight: 900; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
     .sp-val {
       width: 100%; border: none; background: transparent; color: var(--text);
-      font: inherit; font-size: 34px; font-weight: 900; text-align: center; line-height: 1.15;
+      font: inherit; font-size: 52px; font-weight: 900; text-align: center; line-height: 1.1; letter-spacing: -.02em;
       font-variant-numeric: tabular-nums; padding: 0; outline: none;
     }
     .sp-val:focus { background: var(--surface-alt); border-radius: 10px; }
     .sp-bb { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
-    .sp-bb button { height: 46px; border-radius: 10px; border: none; background: var(--surface-alt); color: var(--text); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+    .sp-bb button { height: 50px; border-radius: 10px; border: none; background: var(--surface-alt); color: var(--text); font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; }
     .sp-bb button:active, .sp-rir button:active { transform: scale(0.96); }
-    .sp-rir { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+    .sp-rir { display: flex; gap: 6px; align-items: center; }
     .sp-rir span { font-size: 10.5px; font-weight: 900; color: var(--muted); width: 32px; flex-shrink: 0; }
-    .sp-rir button { flex: 1; min-width: 0; height: 42px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+    .sp-rir button { flex: 1; min-width: 0; height: 48px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
     .sp-rir button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
     [data-theme="dark"] .sp-rir button.on { color: #0D120F; }
     .sp-mark {
-      width: 100%; height: 58px; margin-top: 10px; border-radius: 14px; border: none;
-      background: var(--primary); color: #fff; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer;
+      width: 100%; height: 62px; border-radius: 18px; border: none;
+      background: var(--primary); color: #fff; font: inherit; font-size: 20px; font-weight: 900; cursor: pointer;
     }
     [data-theme="dark"] .sp-mark { color: #0D120F; }
     .sp-mark.undo { background: var(--surface); color: var(--text-soft); border: 1.5px solid var(--border-strong); }
@@ -1256,25 +1303,6 @@
       </div>
 
       <!-- Modo Treino Ativo Pro -->
-      <div id="active-workout-view" class="hidden">
-        <div class="sess-top">
-          <button class="sess-icon" onclick="switchTab('hoje')" aria-label="Voltar ao app (o treino continua)">‹</button>
-          <div class="sess-title">
-            <b id="active-title">—</b>
-            <span class="tabular"><span id="active-progress">0 de 0 séries</span> • <span id="active-volume">0 kg vol.</span></span>
-          </div>
-          <div id="active-elapsed" class="sess-clock tabular">00:00</div>
-          <button class="sess-icon" data-sound-btn onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
-          <div class="sess-prog"><i id="active-progress-bar"></i></div>
-        </div>
-
-        <div id="active-exercises" class="stack" style="gap:8px; margin-top:10px;"></div>
-
-        <div class="row" style="gap:8px; margin-top:14px;">
-          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="finishWorkoutSession()">Finalizar treino</button>
-          <button class="btn btn-outline btn-sm" onclick="confirmCancelSession()">Cancelar</button>
-        </div>
-      </div>
     </section>
 
     <!-- ==================== 3. ABA CORPO (COMPOSIÇÃO AVANÇADA & METAS) ==================== -->
@@ -1527,7 +1555,7 @@
         <div>
           <h3 class="card-title">Backup &amp; Dados</h3>
           <p class="card-sub" id="backup-status-note">Seus dados ficam só neste aparelho. Exporte o backup regularmente.</p>
-          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>20</strong></p>
+          <p class="info-note" style="margin:2px 0 0;">Versão do app: <strong>21</strong></p>
           <p id="auto-backup-status" class="info-note hidden" style="margin:6px 0 0;"></p>
           <p id="android-rest-setup" class="info-note hidden" style="margin:6px 0 0;">Alarme do descanso com a tela apagada: <button class="btn btn-outline btn-xs" onclick="window.XietazAndroid && XietazAndroid.openRestSetup()">Configurar permissões</button></p>
         </div>
@@ -1573,11 +1601,50 @@
   </main>
 
   <!-- ==================== CRONÔMETRO FLUTUANTE DE DESCANSO ==================== -->
-  <div id="set-panel" class="set-panel hidden" role="region" aria-label="Série atual"></div>
+  <!-- ==================== TELA DO TREINO (tela cheia, fora das abas) ==================== -->
+  <div id="active-workout-view" class="focus hidden" role="region" aria-label="Treino em andamento">
+    <div class="fx-top">
+      <button class="fx-icon" onclick="switchTab('hoje')" aria-label="Voltar ao app (o treino continua)">‹</button>
+      <div class="fx-title"><b id="active-title">—</b><span id="active-progress" class="tabular">0 de 0 séries</span></div>
+      <div id="active-elapsed" class="fx-clock tabular">00:00</div>
+      <button class="fx-icon" data-sound-btn onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
+    </div>
+    <div id="fx-seg" class="fx-seg"></div>
+    <div id="active-exercises" class="fx-body"></div>
+    <div id="set-panel" class="fx-dock hidden" aria-label="Série atual"></div>
+  </div>
+
+  <!-- Descanso: abre ao tocar na faixa do descanso -->
+  <div id="fx-rest" class="sheet-backdrop focus-layer hidden" role="dialog" aria-label="Descanso">
+    <div class="fx-layer-in">
+      <div class="fx-top">
+        <button class="fx-icon" onclick="closeSheet('fx-rest')" aria-label="Voltar à série">‹</button>
+        <div class="fx-title"><b>Descanso</b><span id="fx-rest-sub"></span></div>
+        <button class="fx-icon" data-sound-btn onclick="toggleSound()" aria-label="Desligar sons">🔊</button>
+      </div>
+      <div id="fx-rest-body" class="fx-body"></div>
+      <div class="fx-dock"><button class="btn btn-outline" style="height:52px;" onclick="openListLayer()">Ver lista do treino</button></div>
+    </div>
+  </div>
+
+  <!-- Lista do treino: visão geral, finalizar e cancelar -->
+  <div id="fx-list" class="sheet-backdrop focus-layer hidden" role="dialog" aria-label="Lista do treino">
+    <div class="fx-layer-in">
+      <div class="fx-top">
+        <button class="fx-icon" onclick="closeSheet('fx-list')" aria-label="Voltar">‹</button>
+        <div class="fx-title"><b id="fx-list-title">Treino</b><span>Lista do treino</span></div>
+      </div>
+      <div id="fx-list-body" class="fx-body"></div>
+      <div class="fx-dock">
+        <button class="sp-mark" onclick="finishWorkoutSession()">Finalizar treino</button>
+        <button class="btn btn-outline" style="height:48px;" onclick="confirmCancelSession()">Cancelar treino</button>
+      </div>
+    </div>
+  </div>
 
   <div id="rest-float" class="rest-float hidden">
     <div class="rest-row">
-      <div class="rest-time">
+      <div class="rest-time" onclick="openRestFromAnywhere()" style="cursor:pointer;" title="Abrir o descanso">
         <span class="rest-label">Descanso</span>
         <strong id="rest-timer-display" class="tabular">01:00</strong>
       </div>
@@ -3372,7 +3439,7 @@
       syncWakeLock();
       try {
         if (!activeSession) { window.localStorage.removeItem(ACTIVE_KEY); return; }
-        const rest = restEndAt || restPaused ? { endAt: restEndAt, paused: restPaused, remaining: restRemaining } : null;
+        const rest = restEndAt || restPaused ? { endAt: restEndAt, paused: restPaused, remaining: restRemaining, total: restTotal } : null;
         window.localStorage.setItem(ACTIVE_KEY, JSON.stringify({ ...activeSession, rest }));
       } catch {}
     }
@@ -3389,10 +3456,10 @@
         clearInterval(elapsedInterval);
         elapsedInterval = setInterval(updateElapsedDisplay, 1000);
         if (rest && rest.paused) {
-          startRestTimer(rest.remaining);
+          startRestTimer(rest.remaining, rest.total);
           togglePauseRestTimer();
         } else if (rest && rest.endAt && rest.endAt > Date.now()) {
-          startRestTimer(Math.ceil((rest.endAt - Date.now()) / 1000));
+          startRestTimer(Math.ceil((rest.endAt - Date.now()) / 1000), rest.total);
         }
         syncWakeLock();
         showToast(stale ? `Treino de ${fmtDate(sess.startDate || todayISO())} ainda aberto: finalize ou cancele.` : "Treino em andamento restaurado.", stale ? "error" : "ok");
@@ -3401,17 +3468,14 @@
 
     function renderWorkoutsTab() {
       const listView = document.getElementById("workouts-list-view");
-      const activeView = document.getElementById("active-workout-view");
 
       if (activeSession) {
         listView.classList.add("hidden");
-        activeView.classList.remove("hidden");
         renderActiveWorkout();
         return;
       }
 
       listView.classList.remove("hidden");
-      activeView.classList.add("hidden");
       syncSessionChrome();
       renderPlanCard();
       renderPresetsList();
@@ -3730,19 +3794,14 @@
     const SET_TYPE_NAMES = { N: "Normal", W: "Aquecimento", D: "Drop", F: "Falha" };
     function numBR(v) { return String(Math.round((Number(v) || 0) * 100) / 100).replace(".", ","); }
 
-    // Mostra/esconde o painel e as abas conforme o treino ativo está na tela
+    // Tela do treino em tela cheia (fora das abas) enquanto há treino aberto na aba Treinos
     function syncSessionChrome() {
       const on = !!activeSession && currentTab === "treinos";
       document.body.classList.toggle("in-session", on);
-      const panel = document.getElementById("set-panel");
-      if (panel) panel.classList.toggle("hidden", !on);
-      if (on) requestAnimationFrame(measureSetPanel);
+      document.getElementById("active-workout-view")?.classList.toggle("hidden", !on);
+      document.getElementById("set-panel")?.classList.toggle("hidden", !on);
+      if (!on) { closeSheet("fx-rest"); closeSheet("fx-list"); }
     }
-    function measureSetPanel() {
-      const panel = document.getElementById("set-panel");
-      if (panel && !panel.classList.contains("hidden")) document.documentElement.style.setProperty("--panel-h", panel.offsetHeight + "px");
-    }
-    window.addEventListener("resize", measureSetPanel);
 
     function firstOpenSet(fromEi = 0, fromSi = -1) {
       const exs = activeSession.exercises;
@@ -3868,132 +3927,271 @@
       return `${tag}${w > 0 ? numBR(w) + "×" : ""}${Number(st.reps) || 0}${ul !== "reps" ? ul : ""}`;
     }
 
+    function fmtClock(sec) {
+      const t = Math.max(0, Math.round(Number(sec) || 0));
+      return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    }
+    function setValueText(ex, st) {
+      const w = Number(st.weight) || 0, ul = unitLabel(ex);
+      return `${w > 0 ? numBR(w) + " kg × " : ""}${numBR(st.reps)}${ul !== "reps" ? " " + ul : ""}`;
+    }
+    function hasRir(st) { return st.rir !== null && st.rir !== undefined && st.rir !== ""; }
+    // Próximo exercício (depois do atual) que ainda tem série por fazer
+    function nextExerciseIndex(ei) {
+      const exs = activeSession.exercises;
+      for (let k = 1; k < exs.length; k++) { const j = (ei + k) % exs.length; if (exs[j].sets.some(s => !s.done)) return j; }
+      return -1;
+    }
+    // Última série marcada na sessão (para "Corrigir" no descanso)
+    function lastDoneSet() {
+      let best = null;
+      activeSession.exercises.forEach((ex, ei) => ex.sets.forEach((st, si) => {
+        if (st.done && (!best || (st.doneAt || 0) >= best.t)) best = { ei, si, t: st.doneAt || 0 };
+      }));
+      return best;
+    }
+
     function renderActiveWorkout() {
       if (!activeSession) return;
-      document.getElementById("active-title").textContent = activeSession.workoutName;
-      document.getElementById("active-volume").textContent = `${fmtNum(calcActiveVolume())} kg vol.`;
-      const allSets = activeSession.exercises.flatMap(e => e.sets);
+      const exs = activeSession.exercises;
+      const allSets = exs.flatMap(e => e.sets);
       const doneSets = allSets.filter(st => st.done).length;
-      document.getElementById("active-progress").textContent = `${doneSets} de ${allSets.length} séries`;
-      document.getElementById("active-progress-bar").style.width = `${allSets.length ? Math.round(doneSets / allSets.length * 100) : 0}%`;
+      const cur = getCursor();
+      document.getElementById("active-title").textContent = activeSession.workoutName;
+      document.getElementById("active-progress").textContent = `${cur ? `Exercício ${cur.ei + 1}/${exs.length} · ` : ""}${doneSets}/${allSets.length} séries`;
+      document.getElementById("fx-seg").innerHTML = exs.map((ex, ei) => {
+        const pct = ex.sets.length ? Math.round(ex.sets.filter(st => st.done).length / ex.sets.length * 100) : 0;
+        return `<i class="${cur && cur.ei === ei ? "c" : ""}"><b style="width:${pct}%"></b></i>`;
+      }).join("");
       updateSoundButtons();
 
-      const cur = getCursor();
       const mode = activeSession.mode || "normal";
-      const hasLegs = activeSession.exercises.some(e => e.muscle === "Pernas" && e.compound);
-      const header = `
+      const hasLegs = exs.some(e => e.muscle === "Pernas" && e.compound);
+      const alerts = `
         ${mode !== "normal" ? `<div class="backup-alert"><span>${mode === "deload" ? "Deload: metade das séries, mesma carga, RIR 4. Não suba carga hoje." : "Retorno após pausa: mantenha as cargas e deixe 3 reps sobrando."}</span></div>` : ""}
         ${hasLegs && !activeSession.warmupDone ? `<div class="overload-box">
           <div class="row-between wrap" style="gap:6px;"><strong style="font-size:13px;">🔥 Aquecimento de lombar (5 min)</strong><button class="btn btn-soft btn-xs" onclick="markWarmupDone()">Feito</button></div>
           <div class="info-note">1 série de cada: curl-up de McGill (3×8 s), bird dog (6 por lado), prancha lateral (20 s por lado).</div>
-        </div>` : ""}
-        <div class="row-between wrap" style="gap:6px;">
-          <span class="info-note">${activeSession.lowBack ? "Modo lombar ativo: exercícios com carga na coluna foram trocados." : "Lombar travada hoje? Troque os exercícios de risco."}</span>
-          <button class="btn ${activeSession.lowBack ? "btn-primary" : "btn-outline"} btn-xs" onclick="toggleLowBack()">🩹 ${activeSession.lowBack ? "Desfazer troca" : "Lombar travada"}</button>
-        </div>`;
+        </div>` : ""}`;
+      const body = document.getElementById("active-exercises");
 
-      document.getElementById("active-exercises").innerHTML = header + activeSession.exercises.map((ex, ei) => {
-        const isCur = cur && cur.ei === ei;
-        const nDone = ex.sets.filter(st => st.done).length;
-        const allDone = nDone === ex.sets.length;
-        const ul = unitLabel(ex);
-        let extra = "";
-        if (isCur) {
-          const sug = computeOverloadSuggestion(ex, mode, activeSession.workoutId);
-          const firstW = ex.sets[0]?.weight || 0;
-          const eq = exEquipment(ex);
-          const showPlates = firstW > 0 && (eq === "barra" || eq === "legpress");
-          extra = `
-            <div class="sx-extra">
-              ${ex.cue ? `<p class="info-note" style="margin:0;">💡 ${esc(ex.cue)}</p>` : ""}
-              <div class="overload-box">
-                <div class="row-between wrap" style="gap:6px;">
-                  <div class="row wrap" style="gap:6px;">
-                    <span class="badge ${sug.tone}">${sug.badge}</span>
-                    <strong style="font-size:12.5px;">${sug.summary}</strong>
-                  </div>
-                  <button class="btn btn-primary btn-xs" onclick="applyOverload(${ei})">Aplicar sugestão</button>
-                </div>
-                <div style="font-size:11.5px; color:var(--muted);">${sug.reason}</div>
-                ${autoregHints(ex, mode).map(hn => `<div class="hint-line hint-${hn.tone}">${esc(hn.txt)}</div>`).join("")}
-              </div>
-              <div class="sx-tools">
-                ${showPlates ? `<button class="btn btn-outline btn-xs" onclick="openPlateCalculator(${firstW}, '${eq}')">🏋️ Anilhas</button>` : ""}
-                <button class="btn btn-soft btn-xs" onclick="startRestTimer(${ex.rest})">⏱ ${ex.rest}s</button>
-                <button class="btn btn-outline btn-xs" onclick="addActiveSet(${ei})">+ Série</button>
-                ${ex.sets.length > 1 ? `<button class="btn btn-outline btn-xs" onclick="removeActiveSet(${ei})">− Série</button>` : ""}
-              </div>
-              <input type="text" class="input" style="min-height:38px; font-size:14px;" placeholder="Observação do exercício..." value="${esc(ex.note || "")}" onchange="activeSession.exercises[${ei}].note = this.value; persistActiveSession();" />
-            </div>`;
-        }
-        const showSets = isCur || !allDone;
-        return `
-          <div class="sx ${isCur ? "cur" : ""} ${allDone ? "dim" : ""}">
-            <div class="sx-head" onclick="selectExercise(${ei})">
-              <div style="min-width:0;">
-                <h4>${allDone ? "✓ " : ""}${esc(ex.name)}</h4>
-                ${showSets ? `<div class="sx-sub">${esc(ex.muscle)} • ${esc(ex.repRange)} ${ul} • ${ex.rest} s${ex._orig && ex._orig.name !== ex.name ? ` • no lugar de ${esc(ex._orig.name)}` : ""}</div>` : ""}
-              </div>
-              <span class="sx-count tabular">${nDone}/${ex.sets.length}</span>
-            </div>
-            ${showSets ? `<div class="sx-sets">${ex.sets.map((st, si) => `<button class="sx-set ${st.done ? "d" : ""} ${isCur && cur.si === si ? "c" : ""}" onclick="selectSet(${ei},${si})" aria-label="Série ${si + 1}">${setChipLabel(ex, st)}</button>`).join("")}</div>` : ""}
-            ${extra}
+      if (!cur) {
+        body.innerHTML = alerts + `
+          <div class="fx-done">
+            <div class="fx-done-ico">🎉</div>
+            <h1 class="fx-name">Todas as séries feitas</h1>
+            <p class="fx-sub" style="margin:0;">${plural(doneSets, "série", "séries")} • ${fmtNum(calcActiveVolume())} kg de volume. Confira na lista e finalize. Para fazer mais uma série, abra a lista, escolha o exercício e use "+ Série".</p>
           </div>`;
-      }).join("");
+      } else {
+        const ex = exs[cur.ei];
+        const st = ex.sets[cur.si];
+        const ul = unitLabel(ex);
+        const wStep = loadStep(ex);
+        const rStep = ul === "s" ? 5 : 1;
+        const last = lastTimeText(ex);
+        const sug = computeOverloadSuggestion(ex, mode, activeSession.workoutId);
+        const intra = intraSetSuggestion(ex, cur.si);
+        const rpe = appData.goals.effortScale === "rpe";
+        const rirBtns = [0, 1, 2, 3, 4].map(r => {
+          const on = r === 4 ? Number(st.rir) >= 4 : Number(st.rir) === r && hasRir(st);
+          return `<button class="${on ? "on" : ""}" onclick="panelRir(${r})">${rpe ? (r === 4 ? "≤6" : 10 - r) : (r === 4 ? "4+" : r)}</button>`;
+        }).join("");
+        const firstW = ex.sets[0]?.weight || 0;
+        const eq = exEquipment(ex);
+        const showPlates = firstW > 0 && (eq === "barra" || eq === "legpress");
+        body.innerHTML = alerts + `
+          <div>
+            <h1 class="fx-name">${esc(ex.name)}</h1>
+            <div class="fx-sub" style="margin-top:6px;">${esc(ex.muscle)} • ${esc(ex.repRange)} ${ul} • descanso ${fmtClock(ex.rest || 90)}${ex._orig && ex._orig.name !== ex.name ? ` • no lugar de ${esc(ex._orig.name)}` : ""}</div>
+          </div>
+          ${ex.cue ? `<p class="fx-cue">💡 ${esc(ex.cue)}</p>` : ""}
+          <div class="fx-dots">${ex.sets.map((s2, si) => `<button class="fx-dot ${s2.done ? "d" : ""} ${si === cur.si ? "c" : ""}" onclick="selectSet(${cur.ei},${si})" aria-label="Série ${si + 1}${s2.done ? " (feita)" : ""}"><b>${s2.done ? "✓" : si + 1}</b><small>${setChipLabel(ex, s2)}</small></button>`).join("")}</div>
+          <div class="fx-sethead">
+            <b class="tabular">Série ${cur.si + 1} de ${ex.sets.length}${st.done ? " • feita" : ""}</b>
+            <button class="sp-type type-${st.type}" onclick="cycleSetType(${cur.ei},${cur.si})" title="Normal, Aquecimento, Drop ou Falha">${SET_TYPE_NAMES[st.type] || "Normal"} ▾</button>
+          </div>
+          ${intra ? `<div class="sp-adj">
+            <div class="sp-adj-txt"><span>Ajuste pela série anterior <small>(estimativa)</small></span><b class="tabular">${intra.weight > 0 ? numBR(intra.weight) + " kg × " : ""}${intra.reps} reps</b><small class="sp-adj-why">${esc(intra.why)}</small></div>
+            ${intra.same ? `<span class="sp-adj-ok">✓ Já está</span>` : `<button class="btn btn-primary btn-xs" onclick="applyIntraSuggestion()">Usar</button>`}
+          </div>` : ""}
+          <div class="fx-hint">
+            <span>${last ? `Última vez: <b class="tabular">${last}</b>` : "Primeira vez neste exercício"}</span>
+            ${intra ? "" : `<div class="fx-sugrow"><span class="badge ${sug.tone}">${sug.badge}</span><b class="tabular">${sug.summary}</b><button class="btn btn-soft btn-xs" onclick="applyOverload(${cur.ei})">Aplicar</button></div>
+            <span class="fx-why">${sug.reason}</span>
+            ${autoregHints(ex, mode).map(hn => `<div class="hint-line hint-${hn.tone}">${esc(hn.txt)}</div>`).join("")}`}
+          </div>
+          <div class="sp-grid">
+            <div class="sp-box">
+              <label for="sp-weight">Kg</label>
+              <input id="sp-weight" class="sp-val" type="text" inputmode="decimal" value="${numBR(st.weight)}" onchange="panelSet('weight', this.value)" onfocus="this.select()" />
+              <div class="sp-bb"><button onclick="panelStep('weight', ${-wStep})">−${numBR(wStep)}</button><button onclick="panelStep('weight', ${wStep})">+${numBR(wStep)}</button></div>
+            </div>
+            <div class="sp-box">
+              <label for="sp-reps">${ul === "reps" ? "Reps" : ul === "s" ? "Segundos" : "Minutos"}</label>
+              <input id="sp-reps" class="sp-val" type="text" inputmode="numeric" value="${numBR(st.reps)}" onchange="panelSet('reps', this.value)" onfocus="this.select()" />
+              <div class="sp-bb"><button onclick="panelStep('reps', ${-rStep})">−${rStep}</button><button onclick="panelStep('reps', ${rStep})">+${rStep}</button></div>
+            </div>
+          </div>
+          <div class="sp-rir"><span>${effortLabel()}</span>${rirBtns}</div>
+          <div class="fx-tools">
+            ${showPlates ? `<button class="btn btn-outline btn-xs" onclick="openPlateCalculator(${firstW}, '${eq}')">🏋️ Anilhas</button>` : ""}
+            <button class="btn btn-soft btn-xs" onclick="startRestTimer(${ex.rest || 90})">⏱ Descansar ${fmtClock(ex.rest || 90)}</button>
+            <button class="btn btn-outline btn-xs" onclick="addActiveSet(${cur.ei})">+ Série</button>
+            ${ex.sets.length > 1 ? `<button class="btn btn-outline btn-xs" onclick="removeActiveSet(${cur.ei})">− Série</button>` : ""}
+          </div>
+          <input type="text" class="input" style="min-height:40px; font-size:14px;" placeholder="Observação do exercício..." value="${esc(ex.note || "")}" onchange="activeSession.exercises[${cur.ei}].note = this.value; persistActiveSession();" />`;
+      }
 
       renderSetPanel();
+      if (!document.getElementById("fx-list").classList.contains("hidden")) renderListLayer();
+      if (!document.getElementById("fx-rest").classList.contains("hidden")) renderRestLayer();
       syncSessionChrome();
     }
 
+    // Faixa do descanso na base da tela: toque para abrir o timer grande
+    function restStripHTML() {
+      if (!restEndAt && !restPaused) return "";
+      return `<button class="fx-strip" onclick="openRestLayer()" aria-label="Abrir o descanso">
+          <span class="fx-strip-l">${restPaused ? "Pausado" : "Descanso"}</span>
+          <strong class="tabular" data-rest-time>${fmtClock(restRemaining)}</strong>
+          <span class="fx-strip-bar"><i data-rest-bar style="width:${restPct()}%"></i></span>
+          <span class="fx-strip-go">Abrir ›</span>
+        </button>`;
+    }
+
+    // Base fixa da tela: faixa do descanso, próximo exercício e o botão principal
     function renderSetPanel() {
       const panel = document.getElementById("set-panel");
       if (!panel || !activeSession) return;
       const cur = getCursor();
+      const strip = restStripHTML();
       if (!cur) {
-        panel.innerHTML = `
-          <div class="sp-head"><b>Todas as séries feitas 🎉</b></div>
-          <div class="sp-last">Confira as cargas na lista e finalize. Para fazer mais uma série, toque no exercício e use "+ Série".</div>
+        panel.innerHTML = `${strip}
+          <div class="fx-next"><span>Todas as séries feitas 🎉</span><button class="fx-link" onclick="openListLayer()">Lista ▴</button></div>
           <button class="sp-mark" onclick="finishWorkoutSession()">Finalizar treino</button>`;
-        requestAnimationFrame(measureSetPanel);
         return;
       }
       const ex = activeSession.exercises[cur.ei];
       const st = ex.sets[cur.si];
-      const ul = unitLabel(ex);
-      const wStep = loadStep(ex);
-      const rStep = ul === "s" ? 5 : 1;
-      const last = lastTimeText(ex);
-      const sug = computeOverloadSuggestion(ex, activeSession.mode || "normal", activeSession.workoutId);
-      const intra = intraSetSuggestion(ex, cur.si);
-      const rpe = appData.goals.effortScale === "rpe";
-      const rirBtns = [0, 1, 2, 3, 4].map(r => {
-        const on = r === 4 ? Number(st.rir) >= 4 : Number(st.rir) === r && st.rir !== null && st.rir !== undefined && st.rir !== "";
-        return `<button class="${on ? "on" : ""}" onclick="panelRir(${r})">${rpe ? (r === 4 ? "≤6" : 10 - r) : (r === 4 ? "4+" : r)}</button>`;
-      }).join("");
-      panel.innerHTML = `
-        <div class="sp-head">
-          <div class="sp-ttl"><b class="tabular">Série ${cur.si + 1}/${ex.sets.length}</b><span>${esc(ex.name)}</span></div>
-          <button class="sp-type type-${st.type}" onclick="cycleSetType(${cur.ei},${cur.si})" title="Normal, Aquecimento, Drop ou Falha">${SET_TYPE_NAMES[st.type] || "Normal"} ▾</button>
+      const ni = nextExerciseIndex(cur.ei);
+      const nextTxt = ni >= 0 && ni !== cur.ei ? `Depois: <b>${esc(activeSession.exercises[ni].name)}</b>` : "Último exercício";
+      const main = st.done
+        ? `<div class="fx-two">
+            <button class="sp-mark undo" onclick="panelMark()">↺ Desmarcar</button>
+            <button class="sp-mark" onclick="resumeOpenSet()">${firstOpenSet() ? "Ir para a próxima" : "Pronto"}</button>
+          </div>`
+        : `<button class="sp-mark" onclick="panelMark()">✓ Concluir série ${cur.si + 1}</button>`;
+      panel.innerHTML = `${strip}
+        <div class="fx-next"><span>${nextTxt}</span><button class="fx-link" onclick="openListLayer()">Lista ▴</button></div>
+        ${main}`;
+    }
+
+    // Saiu de uma série já feita (corrigida): volta para a próxima série por fazer
+    function resumeOpenSet() {
+      const c = getCursor(); if (!c) return;
+      activeSession.cursor = firstOpenSet(c.ei, c.si);
+      persistActiveSession();
+      renderActiveWorkout();
+    }
+
+    /* ---------- Descanso em tela cheia ---------- */
+    const RING_LEN = 2 * Math.PI * 120;
+    let restTotal = 0;
+    function restPct() { return restTotal ? Math.max(0, Math.min(100, restRemaining / restTotal * 100)) : 0; }
+    function renderRestLayer() {
+      const el = document.getElementById("fx-rest-body");
+      if (!el || !activeSession) return;
+      const cur = getCursor();
+      const ld = lastDoneSet();
+      let next;
+      if (cur) {
+        const ex = activeSession.exercises[cur.ei], st = ex.sets[cur.si];
+        next = `<div class="fx-card"><small>Próxima</small>
+            <div class="big">Série ${cur.si + 1} de ${ex.sets.length} • ${esc(ex.name)}</div>
+            <div class="row2"><span><b class="tabular">${setValueText(ex, st)}</b>${hasRir(st) ? ` • ${effortText(st.rir)}` : ""}</span><button class="fx-link" onclick="closeSheet('fx-rest')">Ajustar</button></div></div>`;
+      } else {
+        next = `<div class="fx-card"><small>Próxima</small><div class="big">Todas as séries feitas 🎉</div>
+            <div class="row2"><span>Confira e finalize o treino.</span><button class="fx-link" onclick="finishWorkoutSession()">Finalizar</button></div></div>`;
+      }
+      let done = "";
+      if (ld) {
+        const ex = activeSession.exercises[ld.ei], st = ex.sets[ld.si];
+        done = `<div class="fx-card"><small>Série ${ld.si + 1} feita • ${esc(ex.name)}</small>
+            <div class="row2"><span><b class="tabular">${setValueText(ex, st)}</b>${hasRir(st) ? ` • ${effortText(st.rir)}` : ""}</span><button class="fx-link" onclick="correctSet(${ld.ei}, ${ld.si})">Corrigir</button></div></div>`;
+      }
+      document.getElementById("fx-rest-sub").textContent = activeSession.workoutName;
+      el.innerHTML = `
+        <div class="fx-ring">
+          <svg viewBox="0 0 270 270" aria-hidden="true"><circle class="trk" cx="135" cy="135" r="120" fill="none" stroke-width="16"/><circle id="fxr-ring" class="bar" cx="135" cy="135" r="120" fill="none" stroke-width="16" stroke-linecap="round" stroke-dasharray="${RING_LEN}" stroke-dashoffset="${RING_LEN * (1 - restPct() / 100)}"/></svg>
+          <div class="fx-ring-t"><small>${restPaused ? "Pausado" : "Descanso"}</small><strong class="tabular" data-rest-time>${fmtClock(restRemaining)}</strong><span>de ${fmtClock(restTotal)}</span></div>
         </div>
-        ${intra ? `<div class="sp-adj">
-          <div class="sp-adj-txt"><span>Ajuste pela série anterior <small>(estimativa)</small></span><b class="tabular">${intra.weight > 0 ? numBR(intra.weight) + " kg × " : ""}${intra.reps} reps</b><small class="sp-adj-why">${esc(intra.why)}</small></div>
-          ${intra.same ? `<span class="sp-adj-ok">✓ Já está</span>` : `<button class="btn btn-primary btn-xs" onclick="applyIntraSuggestion()">Usar</button>`}
-        </div>` : `<div class="sp-last">${last ? `Última vez: <span class="tabular">${last}</span> • ` : "Primeira vez neste exercício • "}Sugestão: <span class="sug">${sug.summary}</span></div>`}
-        <div class="sp-grid">
-          <div class="sp-box">
-            <label for="sp-weight">Kg</label>
-            <input id="sp-weight" class="sp-val" type="text" inputmode="decimal" value="${numBR(st.weight)}" onchange="panelSet('weight', this.value)" onfocus="this.select()" />
-            <div class="sp-bb"><button onclick="panelStep('weight', ${-wStep})">−${numBR(wStep)}</button><button onclick="panelStep('weight', ${wStep})">+${numBR(wStep)}</button></div>
-          </div>
-          <div class="sp-box">
-            <label for="sp-reps">${ul === "reps" ? "Reps" : ul === "s" ? "Segundos" : "Minutos"}</label>
-            <input id="sp-reps" class="sp-val" type="text" inputmode="numeric" value="${numBR(st.reps)}" onchange="panelSet('reps', this.value)" onfocus="this.select()" />
-            <div class="sp-bb"><button onclick="panelStep('reps', ${-rStep})">−${rStep}</button><button onclick="panelStep('reps', ${rStep})">+${rStep}</button></div>
-          </div>
+        <div class="fx-rbtns">
+          <button onclick="adjustRestTimer(-15)">−15 s</button>
+          <button onclick="adjustRestTimer(30)">+30 s</button>
+          <button onclick="togglePauseRestTimer()">${restPaused ? "Retomar" : "Pausar"}</button>
         </div>
-        <div class="sp-rir"><span>${effortLabel()}</span>${rirBtns}</div>
-        <button class="sp-mark ${st.done ? "undo" : ""}" onclick="panelMark()">${st.done ? `↺ Desmarcar série ${cur.si + 1}` : `✓ Marcar série ${cur.si + 1}`}</button>`;
-      requestAnimationFrame(measureSetPanel);
+        <button class="sp-mark" onclick="stopRestTimer()">Pular descanso</button>
+        ${next}${done}`;
+    }
+    function openRestLayer() {
+      if (!activeSession || (!restEndAt && !restPaused)) return;
+      renderRestLayer();
+      openSheet("fx-rest");
+    }
+    // Pela faixa flutuante, fora da tela do treino
+    function openRestFromAnywhere() {
+      if (!activeSession) return;
+      switchTab("treinos");
+      openRestLayer();
+    }
+    function correctSet(ei, si) {
+      closeSheet("fx-rest");
+      selectSet(ei, si);
+    }
+
+    /* ---------- Lista do treino ---------- */
+    function renderListLayer() {
+      const el = document.getElementById("fx-list-body");
+      if (!el || !activeSession) return;
+      const exs = activeSession.exercises;
+      const cur = getCursor();
+      const allSets = exs.flatMap(e => e.sets);
+      const doneSets = allSets.filter(st => st.done).length;
+      const doneEx = exs.filter(e => e.sets.every(st => st.done)).length;
+      document.getElementById("fx-list-title").textContent = activeSession.workoutName;
+      el.innerHTML = `
+        <div class="fx-stats">
+          <div><small>Séries</small><b class="tabular">${doneSets}/${allSets.length}</b></div>
+          <div><small>Volume</small><b class="tabular">${fmtNum(calcActiveVolume())} kg</b></div>
+          <div><small>Exercícios</small><b class="tabular">${doneEx}/${exs.length}</b></div>
+        </div>
+        ${exs.map((ex, ei) => {
+          const nDone = ex.sets.filter(st => st.done).length;
+          const all = nDone === ex.sets.length;
+          const isCur = cur && cur.ei === ei;
+          const w = Math.max(0, ...ex.sets.map(st => Number(st.weight) || 0));
+          const info = isCur ? `Agora • ${setValueText(ex, ex.sets[cur.si])}` : `${plural(ex.sets.length, "série", "séries")}${w > 0 ? ` • ${numBR(w)} kg` : ""}${ex._orig && ex._orig.name !== ex.name ? ` • no lugar de ${ex._orig.name}` : ""}`;
+          return `<button class="fx-ex ${all ? "done" : ""} ${isCur ? "cur" : ""}" onclick="pickExercise(${ei})">
+              <span class="st">${all ? "✓" : ei + 1}</span>
+              <span class="t"><b>${esc(ex.name)}</b><span>${esc(info)}</span>
+                <span class="fx-mini">${ex.sets.map(st => `<i class="${st.done ? "d" : ""}"></i>`).join("")}</span></span>
+              <span class="n">${nDone}/${ex.sets.length}</span>
+            </button>`;
+        }).join("")}
+        <div class="row-between wrap" style="gap:6px;">
+          <span class="info-note">${activeSession.lowBack ? "Modo lombar ativo: exercícios com carga na coluna foram trocados." : "Lombar travada hoje? Troque os exercícios de risco."}</span>
+          <button class="btn ${activeSession.lowBack ? "btn-primary" : "btn-outline"} btn-xs" onclick="toggleLowBack()">🩹 ${activeSession.lowBack ? "Desfazer troca" : "Lombar travada"}</button>
+        </div>`;
+    }
+    function openListLayer() {
+      if (!activeSession) return;
+      renderListLayer();
+      openSheet("fx-list");
+    }
+    function pickExercise(ei) {
+      closeSheet("fx-list");
+      closeSheet("fx-rest");
+      selectExercise(ei);
     }
 
     // Mudou a carga de uma série ainda não feita: as próximas não feitas do mesmo tipo acompanham
@@ -4024,7 +4222,7 @@
       activeSession.exercises[c.ei].sets[c.si].rir = r;
       vibrate(8);
       persistActiveSession();
-      renderSetPanel();
+      renderActiveWorkout();
     }
     function panelMark() {
       const c = getCursor(); if (!c) return;
@@ -4067,7 +4265,6 @@
       const num = parseDecimal(val);
       activeSession.exercises[ei].sets[si][field] = num !== null ? Math.max(0, num) : 0;
       persistActiveSession();
-      document.getElementById("active-volume").textContent = `${fmtNum(calcActiveVolume())} kg vol.`;
     }
 
     function toggleActiveSet(ei, si) {
@@ -4210,18 +4407,21 @@
     }
 
     /* Cronômetro de Descanso (baseado em horário de término: não atrasa com a tela bloqueada) */
-    function startRestTimer(sec) {
+    // total: duração cheia do descanso (para o anel); ao restaurar, vem da sessão salva
+    function startRestTimer(sec, total = null) {
       restRemaining = Math.max(5, Math.round(Number(sec) || 60));
+      restTotal = Math.max(restRemaining, Math.round(Number(total) || 0));
       restPaused = false;
       restEndAt = Date.now() + restRemaining * 1000;
       document.getElementById("rest-pause-btn").textContent = "Pausar";
       document.getElementById("rest-float").classList.remove("hidden");
       document.body.classList.add("resting");
-      updateRestDisplay();
       clearInterval(restInterval);
       restInterval = setInterval(tickRestTimer, 250);
       persistActiveSession();
       syncNativeRest();
+      if (activeSession) renderSetPanel();
+      updateRestDisplay();
     }
 
     function tickRestTimer() {
@@ -4250,14 +4450,21 @@
       const m = String(Math.floor(r / 60)).padStart(2, "0");
       const s = String(r % 60).padStart(2, "0");
       document.getElementById("rest-timer-display").textContent = `${m}:${s}`;
+      // Faixa na tela do treino e anel do descanso em tela cheia
+      document.querySelectorAll("[data-rest-time]").forEach(el => { el.textContent = fmtClock(r); });
+      document.querySelectorAll("[data-rest-bar]").forEach(el => { el.style.width = restPct() + "%"; });
+      const ring = document.getElementById("fxr-ring");
+      if (ring) ring.setAttribute("stroke-dashoffset", RING_LEN * (1 - restPct() / 100));
     }
 
     function adjustRestTimer(delta) {
       restRemaining = Math.max(5, restRemaining + delta);
+      restTotal = Math.max(restTotal + Math.max(0, delta), restRemaining);
       if (!restPaused) restEndAt = Date.now() + restRemaining * 1000;
       updateRestDisplay();
       persistActiveSession();
       syncNativeRest();
+      if (!document.getElementById("fx-rest").classList.contains("hidden")) renderRestLayer();
     }
 
     function togglePauseRestTimer() {
@@ -4273,6 +4480,8 @@
       updateRestDisplay();
       persistActiveSession();
       syncNativeRest();
+      if (activeSession) renderSetPanel();
+      if (!document.getElementById("fx-rest").classList.contains("hidden")) renderRestLayer();
     }
 
     function stopRestTimer() {
@@ -4283,6 +4492,9 @@
       document.body.classList.remove("resting");
       persistActiveSession();
       syncNativeRest();
+      // Fim do descanso: volta para a série
+      closeSheet("fx-rest");
+      if (activeSession) renderSetPanel();
     }
 
     /* Calculadora de Anilhas (Plate Calculator SVG) */
