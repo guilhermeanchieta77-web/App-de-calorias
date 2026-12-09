@@ -1293,8 +1293,9 @@
             <h2 class="card-title" style="font-size:19px;">Minhas Fichas</h2>
             <p class="card-sub">Sobrecarga progressiva automática em cada exercício</p>
           </div>
-          <div class="row" style="gap:6px;">
+          <div class="row wrap" style="gap:6px;">
             <button class="btn btn-outline btn-sm" onclick="openSheet('sheet-presets')">Modelos prontos</button>
+            <button class="btn btn-outline btn-sm" onclick="openPastWorkout()">Lançar treino</button>
             <button class="btn btn-primary btn-sm" onclick="openWorkoutSheet()">+ Nova Ficha</button>
           </div>
         </div>
@@ -1528,18 +1529,22 @@
         <div class="row-between wrap">
           <div>
             <h3 class="card-title">Corrida &amp; Cardio</h3>
-            <p class="card-sub">Atividades importadas do Samsung Health</p>
+            <p class="card-sub">Importadas do Samsung Health ou lançadas à mão</p>
           </div>
-          <div class="chips" id="cardio-type-chips"></div>
+          <button class="btn btn-soft btn-xs" onclick="openCardioSheet()">+ Adicionar</button>
         </div>
+        <div class="chips" id="cardio-type-chips"></div>
         <div id="cardio-panel" class="stack" style="gap:10px;"></div>
       </div>
 
       <!-- Histórico de Treinos em Acordeão -->
       <div class="card stack">
-        <div>
-          <h3 class="card-title">Histórico de Treinos</h3>
-          <p class="card-sub">Busque por exercício ou filtre por ficha</p>
+        <div class="row-between wrap">
+          <div>
+            <h3 class="card-title">Histórico de Treinos</h3>
+            <p class="card-sub">Busque por exercício ou filtre por ficha</p>
+          </div>
+          <button class="btn btn-soft btn-xs" onclick="openPastWorkout()">+ Lançar treino</button>
         </div>
         <div class="grid-2" style="gap:8px;">
           <input type="text" id="history-search" class="input" placeholder="Buscar exercício..." oninput="renderHistoryList()" />
@@ -1991,6 +1996,59 @@
       <div class="sheet-body stack">
         <p class="info-note" style="margin:0;">Como foi o treino? A intensidade ajusta a orientação de musculação do dia e do dia seguinte.</p>
         <div class="stack" style="gap:8px;" id="jj-sheet-options"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lançar treino passado / editar sessão do histórico -->
+  <div id="sheet-past" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title" id="pw-title">Lançar treino</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-past')">✕</button>
+      </div>
+      <div class="sheet-body stack">
+        <div class="field" id="pw-workout-field">
+          <label>Ficha</label>
+          <select id="pw-workout" class="select" onchange="pwPickWorkout(this.value)"></select>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div class="field"><label>Data</label><input type="date" id="pw-date" class="input" /></div>
+          <div class="field"><label>Duração (min)</label><input type="text" inputmode="numeric" id="pw-dur" class="input tabular" placeholder="ex.: 60" /></div>
+        </div>
+        <p class="info-note" id="pw-hint" style="margin:0;">As séries vêm com as cargas da última vez. Ajuste o que fez; série sem repetições não conta.</p>
+        <div id="pw-exercises" class="stack" style="gap:10px;"></div>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-past')">Cancelar</button>
+        <button class="btn btn-primary btn-sm" onclick="savePastWorkout()">Salvar treino</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cardio lançado à mão -->
+  <div id="sheet-cardio" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="card-title">Adicionar cardio</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeSheet('sheet-cardio')">✕</button>
+      </div>
+      <div class="sheet-body stack">
+        <div class="grid-2" style="gap:8px;">
+          <div class="field"><label>Tipo</label><select id="cf-type" class="select"></select></div>
+          <div class="field"><label>Data</label><input type="date" id="cf-date" class="input" /></div>
+          <div class="field"><label>Duração (min) *</label><input type="text" inputmode="decimal" id="cf-dur" class="input tabular" placeholder="ex.: 30" /></div>
+          <div class="field"><label>Distância (km)</label><input type="text" inputmode="decimal" id="cf-dist" class="input tabular" placeholder="ex.: 5,2" /></div>
+          <div class="field"><label>FC média (bpm)</label><input type="text" inputmode="numeric" id="cf-hr" class="input tabular" placeholder="opcional" /></div>
+          <div class="field"><label>Calorias (kcal)</label><input type="text" inputmode="numeric" id="cf-kcal" class="input tabular" placeholder="opcional" /></div>
+        </div>
+        <p class="info-note" style="margin:0;">Se a atividade foi gravada no relógio ou no Samsung Health, prefira importar o arquivo, para não ficar duplicada.</p>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-outline btn-sm" onclick="closeSheet('sheet-cardio')">Cancelar</button>
+        <button class="btn btn-primary btn-sm" onclick="saveManualCardio()">Salvar</button>
       </div>
     </div>
   </div>
@@ -5478,7 +5536,7 @@
           <button class="accordion-head" type="button" onclick="this.parentElement.classList.toggle('open')">
             <div style="text-align:left;">
               <strong style="font-size:14px;">${esc(h.workoutName)}</strong>
-              <div style="font-size:12px; color:var(--muted);">${fmtDate(h.date)} • ${h.durationMin || 0} min</div>
+              <div style="font-size:12px; color:var(--muted);">${fmtDate(h.date)} • ${h.durationMin || 0} min${h.manual ? " • lançado à mão" : ""}</div>
             </div>
             <span class="badge badge-musgo tabular">${fmtNum(sessionVolume(h))} kg</span>
           </button>
@@ -5494,7 +5552,8 @@
                   ${e.note ? `<div class="info-note">📝 ${esc(e.note)}</div>` : ""}
                 </div>
               `).join("")}
-              <div class="row" style="justify-content:flex-end;">
+              <div class="row" style="justify-content:flex-end; gap:6px;">
+                ${(h.exercises || []).some(e => e.setsApprox || !Array.isArray(e.sets)) ? "" : `<button class="btn btn-outline btn-xs" onclick="openPastWorkout('${h.id}')">Editar</button>`}
                 <button class="btn btn-danger btn-xs" onclick="confirmDeleteHistory('${h.id}')">Excluir sessão</button>
               </div>
             </div>
@@ -5513,6 +5572,147 @@
         renderAnalysisTab();
         showToast("Sessão excluída.");
       });
+    }
+
+    /* ---------- Lançar treino passado / editar sessão do histórico ---------- */
+    // Rascunho da folha: { editId, workoutId, workoutName, exercises: [{ name, muscle, unit, note, skip, sets: [{ type, weight, reps, rir }] }] }
+    let pastDraft = null;
+    function pwExercisesFromWorkout(w, date) {
+      return (w.exercises || []).map(ex => {
+        // Última vez que fez o exercício antes dessa data (prefere a mesma ficha)
+        const target = ex.name.trim().toLowerCase();
+        let last = null;
+        for (const h of historyChrono().reverse()) {
+          if (h.date > date) continue;
+          const f = (h.exercises || []).find(e => (e.name || "").trim().toLowerCase() === target);
+          if (f && (!last || h.workoutId === w.id)) { last = f; if (h.workoutId === w.id) break; }
+        }
+        const lastSets = last && Array.isArray(last.sets) ? last.sets.filter(s => s.type !== "W") : [];
+        const sets = lastSets.length
+          ? lastSets.map(s => ({ type: s.type || "N", weight: Number(s.weight) || 0, reps: Number(s.reps) || 0, rir: s.rir ?? null }))
+          : Array.from({ length: ex.sets || 3 }, () => ({ type: "N", weight: last ? Number(last.weight) || 0 : Number(ex.weight) || 0, reps: last ? Number(last.reps) || 0 : parseRepRange(ex.repRange).min, rir: null }));
+        return { name: ex.name, muscle: ex.muscle, unit: ex.unit || "", note: "", skip: false, sets };
+      });
+    }
+    function openPastWorkout(histId = null) {
+      const sel = document.getElementById("pw-workout");
+      const h = histId ? appData.workoutHistory.find(x => x.id === histId) : null;
+      if (h) {
+        pastDraft = {
+          editId: h.id, workoutId: h.workoutId, workoutName: h.workoutName,
+          exercises: (h.exercises || []).map(e => ({ name: e.name, muscle: e.muscle, unit: e.unit || "", note: e.note || "", skip: false,
+            sets: (e.sets || []).map(s => ({ type: s.type || "N", weight: Number(s.weight) || 0, reps: Number(s.reps) || 0, rir: s.rir ?? null })) }))
+        };
+        document.getElementById("pw-title").textContent = `Editar ${h.workoutName}`;
+        document.getElementById("pw-workout-field").classList.add("hidden");
+        document.getElementById("pw-date").value = h.date;
+        document.getElementById("pw-dur").value = h.durationMin || "";
+        document.getElementById("pw-hint").textContent = "Corrija cargas, repetições ou a data. Série sem repetições é removida.";
+      } else {
+        if (!appData.workouts.length) return showToast("Crie uma ficha antes de lançar um treino.", "error");
+        document.getElementById("pw-title").textContent = "Lançar treino";
+        document.getElementById("pw-workout-field").classList.remove("hidden");
+        sel.innerHTML = appData.workouts.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join("");
+        document.getElementById("pw-date").value = daysAgoISO(1);
+        document.getElementById("pw-dur").value = "";
+        document.getElementById("pw-hint").textContent = "As séries vêm com as cargas da última vez. Ajuste o que fez; série sem repetições não conta.";
+        // Sugere a próxima ficha da sequência, se houver
+        const next = getSuggestedWorkout();
+        sel.value = (next && next.id) || appData.workouts[0].id;
+        pwPickWorkout(sel.value);
+      }
+      document.getElementById("pw-date").max = todayISO();
+      renderPastWorkout();
+      openSheet("sheet-past");
+      document.querySelector("#sheet-past .sheet-body").scrollTop = 0;
+    }
+    function pwPickWorkout(id) {
+      const w = appData.workouts.find(x => x.id === id);
+      if (!w) return;
+      const date = document.getElementById("pw-date").value || todayISO();
+      pastDraft = { editId: null, workoutId: w.id, workoutName: w.name, exercises: pwExercisesFromWorkout(w, date) };
+      renderPastWorkout();
+    }
+    function pwSet(i, j, field, val) {
+      const s = pastDraft && pastDraft.exercises[i] && pastDraft.exercises[i].sets[j];
+      if (s) s[field] = parseDecimal(val) ?? 0;
+    }
+    function pwAddSet(i) {
+      const e = pastDraft.exercises[i];
+      const last = e.sets[e.sets.length - 1];
+      e.sets.push(last ? { type: "N", weight: last.weight, reps: last.reps, rir: null } : { type: "N", weight: 0, reps: 10, rir: null });
+      e.skip = false;
+      renderPastWorkout();
+    }
+    function pwRemoveSet(i, j) { pastDraft.exercises[i].sets.splice(j, 1); renderPastWorkout(); }
+    function pwToggleSkip(i) { const e = pastDraft.exercises[i]; e.skip = !e.skip; renderPastWorkout(); }
+    function renderPastWorkout() {
+      const box = document.getElementById("pw-exercises");
+      if (!pastDraft || !pastDraft.exercises.length) { box.innerHTML = `<div class="info-note">Esta ficha não tem exercícios.</div>`; return; }
+      const typeName = { W: "Aquec.", D: "Drop", F: "Falha" };
+      box.innerHTML = pastDraft.exercises.map((e, i) => `
+        <div class="overload-box" style="gap:6px;${e.skip ? " opacity:.55;" : ""}">
+          <div class="row-between" style="gap:6px;">
+            <div style="min-width:0;"><strong style="font-size:13.5px;">${esc(e.name)}</strong> <span class="info-note">${esc(e.muscle || "")}</span></div>
+            <button class="btn btn-outline btn-xs" onclick="pwToggleSkip(${i})">${e.skip ? "Incluir" : "Não fiz"}</button>
+          </div>
+          ${e.skip ? "" : `
+            ${e.sets.map((s, j) => `
+              <div class="row" style="gap:6px; align-items:center;">
+                <span class="info-note tabular" style="width:46px; flex:none;">${typeName[s.type] || "Série " + (j + 1)}</span>
+                <input type="text" inputmode="decimal" class="input tabular" style="min-width:0; flex:1;" aria-label="Carga (kg)" placeholder="kg" value="${s.weight ? numBR(s.weight) : ""}" oninput="pwSet(${i},${j},'weight',this.value)" />
+                <span class="info-note">kg ×</span>
+                <input type="text" inputmode="numeric" class="input tabular" style="min-width:0; flex:1;" aria-label="${unitLabel(e)}" placeholder="${unitLabel(e)}" value="${s.reps || ""}" oninput="pwSet(${i},${j},'reps',this.value)" />
+                <span class="info-note" style="width:30px; flex:none;">${unitLabel(e)}</span>
+                <button class="btn btn-outline btn-xs" style="flex:none;" onclick="pwRemoveSet(${i},${j})" aria-label="Remover série">✕</button>
+              </div>`).join("")}
+            <button class="btn btn-soft btn-xs" style="align-self:flex-start;" onclick="pwAddSet(${i})">+ Série</button>`}
+        </div>`).join("");
+    }
+    function savePastWorkout(force = false) {
+      if (!pastDraft) return;
+      const date = document.getElementById("pw-date").value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return showToast("Informe a data do treino.", "error");
+      if (date > todayISO()) return showToast("A data não pode ser no futuro.", "error");
+      const dur = Math.round(parseDecimal(document.getElementById("pw-dur").value) || 0);
+      if (!(dur >= 1 && dur <= 240)) return showToast("Informe a duração (1 a 240 min).", "error");
+
+      const exercises = pastDraft.exercises.filter(e => !e.skip).map(e => {
+        const sets = e.sets.filter(s => Number(s.reps) > 0).map(s => ({ type: s.type || "N", weight: Math.max(0, Number(s.weight) || 0), reps: Number(s.reps), rir: s.rir ?? null }));
+        const valid = sets.filter(s => s.type !== "W");
+        if (!valid.length) return null;
+        let best = valid[0];
+        valid.forEach(s => { if (calc1RMEpley(s.weight, s.reps) > calc1RMEpley(best.weight, best.reps) || (!(best.weight > 0) && s.reps > best.reps)) best = s; });
+        return { name: e.name, muscle: e.muscle, setsDone: valid.length, weight: best.weight, reps: best.reps, rir: best.rir, note: e.note || "", unit: e.unit || "", sets };
+      }).filter(Boolean);
+      if (!exercises.length) return showToast("Preencha pelo menos 1 série com repetições.", "error");
+
+      if (!pastDraft.editId && !force) {
+        const same = appData.workoutHistory.find(h => h.date === date && h.workoutId === pastDraft.workoutId);
+        if (same) return openConfirm("Já existe esse treino nesse dia", `${pastDraft.workoutName} de ${fmtDate(date)} já está no histórico. Lançar outro mesmo assim?`, () => savePastWorkout(true));
+      }
+
+      const rec = { date, durationMin: dur, exercises, updatedAt: Date.now() };
+      rec.totalVolume = sessionVolume(rec);
+      if (pastDraft.editId) {
+        const h = appData.workoutHistory.find(x => x.id === pastDraft.editId);
+        if (!h) return showToast("Sessão não encontrada.", "error");
+        Object.assign(h, rec);
+      } else {
+        appData.workoutHistory.push({
+          id: "h_" + Date.now(), workoutId: pastDraft.workoutId, workoutName: pastDraft.workoutName,
+          mode: "normal", lowBack: false, manual: true, ...rec
+        });
+      }
+      const editing = !!pastDraft.editId;
+      pastDraft = null;
+      saveData();
+      closeSheet("sheet-past");
+      vibrate(20);
+      if (currentTab === "analises") renderAnalysisTab();
+      else if (currentTab === "treinos") renderWorkoutsTab();
+      else if (currentTab === "hoje") renderToday();
+      showToast(editing ? "Sessão atualizada." : `Treino lançado em ${fmtDate(date)}.`);
     }
 
     /* =========================================================================
@@ -6237,12 +6437,50 @@
         renderCardioPanel();
       });
     }
+    function openCardioSheet() {
+      const sel = document.getElementById("cf-type");
+      sel.innerHTML = Object.entries(CARDIO_LABEL).map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      sel.value = CARDIO_LABEL[cardioType] ? cardioType : "corrida";
+      const d = document.getElementById("cf-date");
+      d.value = todayISO(); d.max = todayISO();
+      ["cf-dur", "cf-dist", "cf-hr", "cf-kcal"].forEach(id => { document.getElementById(id).value = ""; });
+      openSheet("sheet-cardio");
+    }
+    function saveManualCardio() {
+      const type = document.getElementById("cf-type").value;
+      const date = document.getElementById("cf-date").value;
+      const dur = parseDecimal(document.getElementById("cf-dur").value);
+      const dist = parseDecimal(document.getElementById("cf-dist").value);
+      const hr = parseDecimal(document.getElementById("cf-hr").value);
+      const kcal = parseDecimal(document.getElementById("cf-kcal").value);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return showToast("Informe a data.", "error");
+      if (date > todayISO()) return showToast("A data não pode ser no futuro.", "error");
+      if (!(dur > 0 && dur <= 600)) return showToast("Informe a duração em minutos.", "error");
+      if (dist != null && !(dist >= 0 && dist <= 300)) return showToast("Distância inválida.", "error");
+      if (hr != null && !(hr >= 40 && hr <= 230)) return showToast("FC média inválida (40 a 230).", "error");
+      if (!Array.isArray(appData.cardio)) appData.cardio = [];
+      appData.cardio.push({
+        id: "c_" + Date.now(), date, startMs: isoToDate(date).getTime(), type, source: "manual",
+        durationMin: Math.round(dur * 10) / 10,
+        distanceKm: dist > 0 ? Math.round(dist * 100) / 100 : null,
+        kcal: kcal > 0 ? Math.round(kcal) : null,
+        avgHr: hr ? Math.round(hr) : null,
+        maxHr: null,
+        updatedAt: Date.now()
+      });
+      saveData();
+      closeSheet("sheet-cardio");
+      vibrate(15);
+      cardioType = type;
+      renderCardioPanel();
+      showToast(`${CARDIO_LABEL[type] || "Atividade"} registrada em ${fmtDate(date)}.`);
+    }
     function renderCardioPanel() {
       const el = document.getElementById("cardio-panel");
       if (!el) return;
       const all = appData.cardio || [];
       const types = [...new Set(all.map(c => c.type))];
-      if (!all.length) { el.innerHTML = `<div class="info-note">Nenhuma atividade importada. Use "Importar do Samsung Health" abaixo.</div>`; return; }
+      if (!all.length) { el.innerHTML = `<div class="info-note">Nenhuma atividade ainda. Toque em "+ Adicionar" ou importe do Samsung Health (em Backup &amp; Dados).</div>`; document.getElementById("cardio-type-chips").innerHTML = ""; return; }
       if (!types.includes(cardioType)) cardioType = types.includes("corrida") ? "corrida" : types[0];
       renderChips("cardio-type-chips", types.map(t => ({ v: t, l: CARDIO_LABEL[t] || t })), cardioType, "setCardioType");
       const list = all.filter(c => c.type === cardioType).sort((a, b) => (b.startMs || 0) - (a.startMs || 0) || b.date.localeCompare(a.date));
@@ -6269,7 +6507,7 @@
         </div>
         <div class="chart-box" id="cardio-chart"></div>
         <div class="stack" style="gap:0;">${list.slice(0, 12).map(c => `<div class="row-between" style="font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--border); gap:6px;">
-            <span>${fmtDate(c.date)} • <strong class="tabular">${c.distanceKm != null ? fmtNum(c.distanceKm, 2) + " km" : "—"}</strong> • ${Math.round(c.durationMin)} min${cardioPace(c) ? ` • ${fmtPace(cardioPace(c))}` : ""}${c.avgHr ? ` • ${c.avgHr} bpm` : ""}</span>
+            <span>${fmtDate(c.date)} • <strong class="tabular">${c.distanceKm != null ? fmtNum(c.distanceKm, 2) + " km" : "—"}</strong> • ${Math.round(c.durationMin)} min${cardioPace(c) ? ` • ${fmtPace(cardioPace(c))}` : ""}${c.avgHr ? ` • ${c.avgHr} bpm` : ""}${c.source === "manual" ? ` <span class="badge badge-muted">manual</span>` : ""}</span>
             <button class="btn btn-outline btn-xs" onclick="deleteCardio('${c.id}')" title="Excluir">✕</button></div>`).join("")}</div>
         ${list.length > 12 ? `<div class="info-note">Mostrando 12 de ${list.length}.</div>` : ""}`;
       renderBarChartSVG("cardio-chart", bars, { unit: "km", dec: 1, labelEvery: 2 });

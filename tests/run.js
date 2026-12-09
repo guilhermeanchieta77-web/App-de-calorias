@@ -516,6 +516,78 @@ function check(name, ok, extra = "") {
     check("script: com a senha padrão não funciona", !padrao.ok && padrao.error === "senha-padrao");
   }
 
+  console.log("Lançar treino passado e cardio manual");
+  {
+    const q = await newPage();
+    await q.evaluate(() => { appData = normalizeData(getDemoData()); saveData(); switchTab("analises"); });
+    const w0 = await q.evaluate(() => appData.workouts[0]);
+    const n0 = await q.evaluate(() => appData.workoutHistory.length);
+    await q.evaluate(() => openPastWorkout());
+    check("folha de lançar treino abre com as séries preenchidas", await q.evaluate(() => !document.getElementById("sheet-past").classList.contains("hidden") && pastDraft.exercises.length > 0 && pastDraft.exercises.every(e => e.sets.length > 0)));
+    const date = await q.evaluate(() => daysAgoISO(3));
+    await q.evaluate(([id, d]) => {
+      document.getElementById("pw-workout").value = id; pwPickWorkout(id);
+      document.getElementById("pw-date").value = d;
+      document.getElementById("pw-dur").value = "55";
+      pwToggleSkip(1);                       // não fez o 2º exercício
+      pwSet(0, 0, "weight", "62,5"); pwSet(0, 0, "reps", "8");
+      pwSet(0, 1, "reps", "");               // série vazia não conta
+    }, [w0.id, date]);
+    // Pela interface: o botão Salvar treino
+    await q.click("#sheet-past .sheet-footer .btn-primary");
+    await q.waitForTimeout(100);
+    const r = await q.evaluate(([n0]) => {
+      const h = appData.workoutHistory[appData.workoutHistory.length - 1];
+      return { n: appData.workoutHistory.length - n0, h, closed: document.getElementById("sheet-past").classList.contains("hidden"), vol: sessionVolume(h) };
+    }, [n0]);
+    const ex0 = r.h.exercises[0];
+    check("treino passado entra no histórico com a data escolhida", r.n === 1 && r.closed && r.h.date === date && r.h.durationMin === 55 && r.h.manual === true && r.h.workoutId === w0.id && r.h.updatedAt > 0, JSON.stringify({ n: r.n, date: r.h.date }));
+    check("treino passado: exercício pulado e série vazia não contam", r.h.exercises.length === w0.exercises.length - 1 && !r.h.exercises.some(e => e.name === w0.exercises[1].name) && ex0.sets[0].weight === 62.5 && ex0.sets[0].reps === 8 && ex0.sets.every(s => s.reps > 0) && r.h.totalVolume === r.vol, JSON.stringify(ex0));
+    // Futuro é recusado; mesmo treino no mesmo dia pede confirmação
+    const fut = await q.evaluate(() => { const n = appData.workoutHistory.length; openPastWorkout(); document.getElementById("pw-date").value = addDaysISO(todayISO(), 1); document.getElementById("pw-dur").value = "40"; savePastWorkout(); return appData.workoutHistory.length - n; });
+    const dup = await q.evaluate(([id, d]) => { const n = appData.workoutHistory.length; openPastWorkout(); document.getElementById("pw-workout").value = id; pwPickWorkout(id); document.getElementById("pw-date").value = d; document.getElementById("pw-dur").value = "40"; savePastWorkout(); const asked = !document.getElementById("sheet-confirm").classList.contains("hidden"); closeSheet("sheet-confirm"); closeSheet("sheet-past"); return { added: appData.workoutHistory.length - n, asked }; }, [w0.id, date]);
+    check("treino passado: data futura recusada e repetido pede confirmação", fut === 0 && dup.added === 0 && dup.asked, JSON.stringify({ fut, dup }));
+    // Editar a sessão: muda data e carga, mantém o id e atualiza updatedAt
+    const ed = await q.evaluate(([id]) => {
+      const before = appData.workoutHistory.find(h => h.id === id).updatedAt;
+      openPastWorkout(id);
+      const d = daysAgoISO(5);
+      document.getElementById("pw-date").value = d;
+      pwSet(0, 0, "weight", "65");
+      savePastWorkout();
+      const h = appData.workoutHistory.find(x => x.id === id);
+      return { ok: h.date === d && h.exercises[0].sets[0].weight === 65 && h.updatedAt >= before, count: appData.workoutHistory.filter(x => x.id === id).length, editBtn: document.getElementById("history-accordion").innerHTML.includes(`openPastWorkout('${id}')`) };
+    }, [r.h.id]);
+    check("editar sessão do histórico atualiza sem duplicar", ed.ok && ed.count === 1 && ed.editBtn, JSON.stringify(ed));
+    // A edição vence na mesclagem com o aparelho que tem a versão antiga
+    const mg = await q.evaluate(([id]) => {
+      const local = JSON.parse(JSON.stringify(appData));
+      const old = JSON.parse(JSON.stringify(appData)); const h = old.workoutHistory.find(x => x.id === id); h.date = "2000-01-01"; h.updatedAt = 1;
+      const m = mergeAppData(old, local).data.workoutHistory.filter(x => x.id === id);
+      return m.length === 1 && m[0].date !== "2000-01-01";
+    }, [r.h.id]);
+    check("sessão editada vence na mesclagem", mg);
+
+    // Cardio manual
+    const c0 = await q.evaluate(() => (appData.cardio || []).length);
+    await q.evaluate(() => {
+      openCardioSheet();
+      document.getElementById("cf-type").value = "corrida";
+      document.getElementById("cf-date").value = daysAgoISO(2);
+      document.getElementById("cf-dur").value = "32";
+      document.getElementById("cf-dist").value = "5,4";
+      document.getElementById("cf-hr").value = "150";
+    });
+    await q.click("#sheet-cardio .sheet-footer .btn-primary");
+    await q.waitForTimeout(100);
+    const c = await q.evaluate(() => { const x = appData.cardio[appData.cardio.length - 1]; return { x, html: document.getElementById("cardio-panel").innerHTML, closed: document.getElementById("sheet-cardio").classList.contains("hidden") }; });
+    const cAdded = await q.evaluate(() => appData.cardio.length);
+    check("cardio manual é salvo e aparece na lista", cAdded === c0 + 1 && c.closed && c.x.type === "corrida" && c.x.durationMin === 32 && c.x.distanceKm === 5.4 && c.x.avgHr === 150 && c.x.source === "manual" && c.x.updatedAt > 0 && c.html.includes("5,40 km"), JSON.stringify(c.x));
+    const cBad = await q.evaluate(() => { const n = appData.cardio.length; openCardioSheet(); saveManualCardio(); closeSheet("sheet-cardio"); return appData.cardio.length - n; });
+    check("cardio manual sem duração é recusado", cBad === 0);
+    await q.context().close();
+  }
+
   check("sem erros de JavaScript", errors.length === 0, errors.join(" | "));
 
   await browser.close();
